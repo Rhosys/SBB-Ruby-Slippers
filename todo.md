@@ -459,3 +459,26 @@ before release and verify the proguard rules in `app/proguard-rules.pro` cover a
 reflection-heavy dependencies: Hilt, Retrofit + kotlinx-serialization, PostHog, and
 the Glance widget. Run `npm run start:release` on the emulator to catch any stripping
 crashes before shipping.
+
+### 🔲 Every country — especially less reliable rail networks
+The app is most valuable where trains are *least* reliable: knowing a connection's
+real odds of being late matters far more in Germany, Italy or the UK than in
+Switzerland. Goal: same features (multi-origin routing, historical delay odds,
+live delays, watch) in any country.
+
+What is Swiss-specific today and must become per-region:
+- **API** — `transport.opendata.ch` (`NetworkModule.BASE_URL`) covers Switzerland only.
+  Elsewhere, rely on the local router + that country's GTFS.
+- **Static timetable** — `GtfsImportWorker` fetches the Swiss GTFS feed. Make the feed
+  URL per region (catalogues: Mobility Database, Transitland). Load the feed for the
+  region the user is in, or ones they pick.
+- **Live delays** — `GtfsRtRefreshWorker` reads the opentransportdata.swiss GTFS-RT
+  feed. Each country has its own GTFS-RT, or none (some only offer SIRI or a custom API).
+- **Delay history** — Switzerland publishes actual times ("Ist-Daten"). Most countries
+  do not: record each country's GTFS-RT feed server-side every few minutes and build
+  the history ourselves. Start recording early; the history only becomes useful after
+  months.
+- **Holidays** — the delay model needs each country's (and region's) public holidays.
+- **Map** — `StopMapPicker` is limited to Switzerland.
+- **"Time saved vs. the operator's planner"** — the comparison baseline is the national
+  operator's own recommendation (SBB here; DB, Trenitalia, … elsewhere).
