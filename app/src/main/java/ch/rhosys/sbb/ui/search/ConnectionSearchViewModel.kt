@@ -64,7 +64,27 @@ internal fun searchErrorText(e: Throwable): String = when (e) {
 }
 
 // Shown in place of the results when a search produced none: why, and what to do.
-data class SearchMessage(val title: String, val detail: String? = null, val isError: Boolean = false)
+// [details]: everything we know about the search (and the error, if any), shown under
+// "Details" — never hidden, so a result nobody can explain can still be diagnosed.
+data class SearchMessage(
+    val title: String,
+    val detail: String? = null,
+    val isError: Boolean = false,
+    val details: String? = null,
+)
+
+// The catch-all: used whenever a search ends without results and without a known reason.
+// Says plainly that we don't know, and hands over everything we have.
+internal fun unexplainedMessage(details: String) = SearchMessage(
+    title = "Something went wrong",
+    detail = "The search ended without connections and without a reason we recognise. " +
+        "Everything we know is under Details.",
+    isError = true,
+    details = details,
+)
+
+// Full report of an error: its type, message, causes and where it happened.
+internal fun errorDump(e: Throwable): String = e.stackTraceToString()
 
 private val HHMM = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
@@ -266,8 +286,8 @@ class ConnectionSearchViewModel @Inject constructor(
 
     // Suggestions come from two sources run in parallel: the on-device GTFS stop cache
     // (instant, offline — see LocalTransportRepository.searchStopNames) and the live
-    // opendata.ch API (debounced 300ms, as before). Whichever answers first is shown
-    // immediately; the other merges in on top of it, deduplicated, when it lands.
+    // opendata.ch API (asked once typing pauses for 300 ms). Whichever answers first is shown
+    // immediately; the other merges in on top of it, duplicates removed, when it lands.
     fun onFromChanged(value: String) {
         val smart = _uiState.value.smartSuggestions
         _uiState.value = _uiState.value.copy(
@@ -338,7 +358,7 @@ class ConnectionSearchViewModel @Inject constructor(
         scheduleAutoSearch()
     }
 
-    // ASCII-only lowercase for the dedup key — "Zürich" and "zurich" both matched the
+    // ASCII-only lowercase for spotting duplicates — "Zürich" and "zurich" both matched the
     // query, but they're different names and must not collapse into one suggestion.
     private fun mergeSuggestionNames(before: List<String>, after: List<String>, max: Int = 5): List<String> {
         val seen = mutableSetOf<String>()
@@ -468,46 +488,80 @@ class ConnectionSearchViewModel @Inject constructor(
 
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            val queryAt = _uiState.value.timeMode.queryDateTime(
-                LocalDateTime.now(SWISS_ZONE),
-                _uiState.value.isArriveBy,
-            )
-            _uiState.value = _uiState.value.copy(
-                searchDate = queryAt.toLocalDate(),
-                isLoading = true,
-                message = null,
-                connections = emptyList(),
-                searchId = _uiState.value.searchId + 1,
-                isLoadingEarlier = false,
-                isLoadingLater = false,
-                noMoreEarlier = false,
-                noMoreLater = false,
-                fromSuggestions = emptyList(),
-                toSuggestions = emptyList(),
-            )
-
-            val fromEndpoint = endpointFor(from.ifBlank { to })
-            val toEndpoint = endpointFor(to)
-            if (fromEndpoint == null || toEndpoint == null) {
+            try {
+                runSearch(from, to)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "Connection search $from → $to crashed", e)
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    message = SearchMessage(
-                        title = "Couldn't get your location",
-                        detail = "Turn on location, or pick a stop instead of \"Current location\".",
-                        isError = true,
-                    ),
+                    message = unexplainedMessage(searchSummary(from, to) + "\n\n" + errorDump(e)),
                 )
                 return@launch
             }
-            lastResolvedFrom = fromEndpoint
-            lastResolvedTo = toEndpoint
-
-            val routingTime = routingTimeFor(queryAt.toLocalTime())
-            if (localRouter.hasData()) {
-                searchLocally(fromEndpoint, toEndpoint, routingTime)
-            } else {
-                searchViaApi(fromEndpoint, toEndpoint, queryAt.toLocalTime())
+            // Safety net: every way a search ends should leave results or a message. If one
+            // doesn't, say so with what we know rather than showing a misleading hint.
+            val end = _uiState.value
+            if (end.connections.isEmpty() && end.message == null) {
+                _uiState.value = end.copy(
+                    isLoading = false,
+                    message = unexplainedMessage(searchSummary(from, to) + "\nThe search finished without results or an error."),
+                )
+            } else if (end.isLoading) {
+                _uiState.value = end.copy(isLoading = false)
             }
+        }
+    }
+
+    // What was searched, for a message's Details.
+    private fun searchSummary(from: String, to: String): String {
+        val s = _uiState.value
+        return "From: ${from.ifBlank { to }}\nTo: $to\nDate: ${s.searchDate}, " +
+            (if (s.isArriveBy) "arriving by" else "leaving after") + " ${s.timeMode.label()}"
+    }
+
+    private suspend fun runSearch(from: String, to: String) {
+        val queryAt = _uiState.value.timeMode.queryDateTime(
+            LocalDateTime.now(SWISS_ZONE),
+            _uiState.value.isArriveBy,
+        )
+        _uiState.value = _uiState.value.copy(
+            searchDate = queryAt.toLocalDate(),
+            isLoading = true,
+            message = null,
+            connections = emptyList(),
+            searchId = _uiState.value.searchId + 1,
+            isLoadingEarlier = false,
+            isLoadingLater = false,
+            noMoreEarlier = false,
+            noMoreLater = false,
+            fromSuggestions = emptyList(),
+            toSuggestions = emptyList(),
+        )
+
+        val fromEndpoint = endpointFor(from.ifBlank { to })
+        val toEndpoint = endpointFor(to)
+        if (fromEndpoint == null || toEndpoint == null) {
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                message = SearchMessage(
+                    title = "Couldn't get your location",
+                    detail = "Turn on location, or pick a stop instead of \"Current location\".",
+                    isError = true,
+                    details = searchSummary(from, to) + "\nNo location fix within the time allowed.",
+                ),
+            )
+            return
+        }
+        lastResolvedFrom = fromEndpoint
+        lastResolvedTo = toEndpoint
+
+        val routingTime = routingTimeFor(queryAt.toLocalTime())
+        if (localRouter.hasData()) {
+            searchLocally(fromEndpoint, toEndpoint, routingTime)
+        } else {
+            searchViaApi(fromEndpoint, toEndpoint, queryAt.toLocalTime())
         }
     }
 
@@ -642,9 +696,10 @@ class ConnectionSearchViewModel @Inject constructor(
                     if (state.isComplete) logSearch(from, to, "timetable", startedAt, connections.size)
                 }
                 is LocalRoutingState.NoResults -> {
-                    val message = state.reason.ifBlank { null }
+                    val message = (state.reason.ifBlank { null }
                         ?.let { SearchMessage(title = it) }
-                        ?: noConnectionsMessage(from.displayName(), to.displayName(), routingTime.anchorTime(), _uiState.value.isArriveBy)
+                        ?: noConnectionsMessage(from.displayName(), to.displayName(), routingTime.anchorTime(), _uiState.value.isArriveBy))
+                        .copy(details = state.details.ifBlank { null })
                     _uiState.value = _uiState.value.copy(isLoading = false, message = message)
                     logSearch(from, to, "timetable", startedAt, 0, state.reason.ifBlank { "No connections found" })
                 }
@@ -678,6 +733,7 @@ class ConnectionSearchViewModel @Inject constructor(
                     isLoading = false,
                     message = if (merged.isEmpty()) {
                         noConnectionsMessage(from.displayName(), to.displayName(), time, state.isArriveBy)
+                            .copy(details = apiSummary(from, to, time) + "\nThe API answered with 0 connections.")
                     } else null,
                 )
                 logSearch(from, to, "API", startedAt, merged.size)
@@ -688,10 +744,26 @@ class ConnectionSearchViewModel @Inject constructor(
                 Log.e(TAG, "Connection search ${from.displayName()} → ${to.displayName()} failed", e)
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    message = SearchMessage(title = "Search failed", detail = searchErrorText(e), isError = true),
+                    message = SearchMessage(
+                        title = "Search failed",
+                        detail = searchErrorText(e),
+                        isError = true,
+                        details = apiSummary(from, to, time) + "\n\n" + errorDump(e),
+                    ),
                 )
                 logSearch(from, to, "API", startedAt, 0, e.toString())
             }
+    }
+
+    private fun apiSummary(from: SearchEndpoint, to: SearchEndpoint, time: LocalTime): String {
+        val s = _uiState.value
+        fun describe(e: SearchEndpoint) = when (e) {
+            is SearchEndpoint.CurrentLocation -> "${e.displayName()} (%.5f, %.5f)".format(e.lat, e.lng)
+            is SearchEndpoint.NamedPlace -> e.name
+        }
+        return "From: ${describe(from)}\nTo: ${describe(to)}\nDate: ${s.searchDate}, " +
+            (if (s.isArriveBy) "arriving by" else "leaving after") + " $time\n" +
+            "Searched: transport.opendata.ch (no on-device timetable)"
     }
 
     fun openTripReview(connection: Connection) {

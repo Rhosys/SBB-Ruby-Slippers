@@ -9,5 +9,8 @@ sealed class LocalRoutingState {
         val connections: List<Connection>,
         val isComplete: Boolean,
     ) : LocalRoutingState()
-    data class NoResults(val reason: String = "") : LocalRoutingState()
+    // [reason]: a known cause, shown as the message title (blank = none found).
+    // [details]: everything the search used — stops, walks, date, timetable coverage — for
+    // the message's "Details" section, so an unexplained empty result can be diagnosed.
+    data class NoResults(val reason: String = "", val details: String = "") : LocalRoutingState()
 }

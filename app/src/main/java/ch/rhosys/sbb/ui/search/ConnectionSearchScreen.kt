@@ -2,6 +2,8 @@ package ch.rhosys.sbb.ui.search
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
@@ -166,14 +172,16 @@ fun ConnectionSearchScreen(
                 CircularProgressIndicator()
             }
 
-            state.message != null -> SearchMessageCard(state.message!!)
+            state.message != null -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                SearchMessageCard(state.message!!)
+            }
 
             state.connections.isEmpty() && (state.fromText.isBlank() || state.toText.isBlank()) -> Text(
                 text = stringResource(R.string.search_empty),
                 style = MaterialTheme.typography.bodyMedium,
             )
 
-            // Both filled but not searched yet (typing debounce) — nothing to say.
+            // Both filled but not searched yet (waiting for typing to pause) — nothing to say.
             state.connections.isEmpty() -> Unit
 
             else -> ConnectionList(
@@ -277,13 +285,33 @@ private fun SearchMessageCard(message: SearchMessage) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(message.title, style = MaterialTheme.typography.titleMedium)
                 message.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                message.details?.let { details ->
+                    var expanded by rememberSaveable(details) { mutableStateOf(false) }
+                    val clipboard = LocalClipboardManager.current
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { expanded = !expanded }) {
+                            Text(if (expanded) "Hide details" else "Details")
+                        }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(details)) }) {
+                            Text("Copy details")
+                        }
+                    }
+                    if (expanded) {
+                        SelectionContainer {
+                            Text(
+                                details,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 /**
- * The results, one row per connection, keyed by [Connection.stableKey] so connections
+ * The results, one row per connection, identified by [Connection.stableKey] so connections
  * merged in above don't move what's on screen. Getting within [PREFETCH_ROWS] of either
  * end fetches more. The earlier/later status and the NOW line are drawn inside connection
  * rows rather than as rows of their own, so the row the list keeps its place by is always

@@ -179,4 +179,35 @@ class LocalTransportRepositoryTest {
 
         assertTrue(states.any { it is LocalRoutingState.Results })
     }
+
+    // ~3 km north of Bern: nothing within 1 or 2 km, so the search reaches out to 5 km.
+    @Test
+    fun `current location with no stop within 1 km still finds the nearest one further out`() = runTest {
+        val states = repo.routeConnections(
+            from = SearchEndpoint.CurrentLocation(46.9750, 7.4474),
+            to = SearchEndpoint.NamedPlace("Zürich HB"),
+            date = LocalDate.of(2026, 6, 1),
+            routingTime = RoutingTime.DepartAfter(LocalTime.of(7, 0)),
+            walkingPaceKmh = 6f,
+        ).toList()
+
+        val conn = states.filterIsInstance<LocalRoutingState.Results>().last().connections.first()
+        assertEquals("Bern", conn.departure.stationName)
+        // ~3 km at 6 km/h ≈ 30 min on foot, counted into the trip.
+        assertTrue("walk was ${conn.walkToFirstStop}", conn.walkToFirstStop.toMinutes() in 28..32)
+    }
+
+    @Test
+    fun `no results carries details of what was searched`() = runTest {
+        val states = repo.routeConnections(
+            from = SearchEndpoint.NamedPlace("Zürich HB"),
+            to = SearchEndpoint.NamedPlace("Bern"),
+            date = LocalDate.of(2026, 6, 1),
+            routingTime = RoutingTime.DepartAfter(LocalTime.of(7, 0)),
+        ).toList()
+
+        val none = states.filterIsInstance<LocalRoutingState.NoResults>().single()
+        assertTrue(none.details, none.details.contains("Start stops: 1 stop(s) by name"))
+        assertTrue(none.details, none.details.contains("trips run on 2026-06-01"))
+    }
 }

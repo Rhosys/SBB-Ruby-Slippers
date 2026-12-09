@@ -7,7 +7,7 @@ import java.time.LocalTime
 sealed class RoutingTime {
     // Find earliest arrival at destination departing no earlier than this time
     data class DepartAfter(val time: LocalTime) : RoutingTime()
-    // Find latest departure from origin arriving no later than this time (reverse RAPTOR)
+    // Find latest departure from origin arriving no later than this time (the routing algorithm run backwards from the destination)
     data class ArriveBy(val time: LocalTime) : RoutingTime()
     // Every non-dominated journey whose door departure is in [from, to] (both inclusive)
     // — used to page outward from an edge of the list already shown. `window` is ignored.
@@ -35,6 +35,11 @@ data class RoutingQuery(
     // the requested time (so a quiet evening still returns something). ArriveBy: it closes
     // at the latest departure that still makes the deadline.
     val window: Duration = DEFAULT_SEARCH_WINDOW,
+    // Seconds on foot from where the user actually is to each origin stop, and from each
+    // destination stop to where they're going. Missing = 0 (a stop picked by name). Counted
+    // in the door-to-door time, so a stop 1 km away is only used when it's worth the walk.
+    val originWalkSeconds: Map<Int, Int> = emptyMap(),
+    val destinationWalkSeconds: Map<Int, Int> = emptyMap(),
 ) {
     val departureAfterSeconds: Int? get() =
         (routingTime as? RoutingTime.DepartAfter)?.time?.toSecondOfDay()
