@@ -697,7 +697,7 @@ class ConnectionSearchViewModel @Inject constructor(
                 }
                 is LocalRoutingState.NoResults -> {
                     val message = (state.reason.ifBlank { null }
-                        ?.let { SearchMessage(title = it) }
+                        ?.let { SearchMessage(title = it, isError = true) }
                         ?: noConnectionsMessage(from.displayName(), to.displayName(), routingTime.anchorTime(), _uiState.value.isArriveBy))
                         .copy(details = state.details.ifBlank { null })
                     _uiState.value = _uiState.value.copy(isLoading = false, message = message)

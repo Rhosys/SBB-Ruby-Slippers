@@ -37,9 +37,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private val SWISS_ZONE = ZoneId.of("Europe/Zurich")
-// Every stop within the first radius that has any is searched from at once, each with its
-// own walk. Only when there's none within 1 km does the search reach further out.
-internal val STOP_SEARCH_RADII_METERS = listOf(1_000.0, 2_000.0, 5_000.0, 10_000.0, 20_000.0, 50_000.0, 100_000.0, 500_000.0)
+// Every stop within 1 km is searched from at once, each with its own walk; only when there's
+// none does the search reach out to 2 km. Nothing within 2 km doesn't happen in Switzerland —
+// it means the position or the downloaded timetable is wrong, so it's reported, not widened.
+internal val STOP_SEARCH_RADII_METERS = listOf(1_000.0, 2_000.0)
 // Paging (see pageConnections): at most this many connections per page…
 const val PAGE_MAX_RESULTS = 10
 // …found no further than this from the edge of the list.
@@ -149,8 +150,10 @@ class LocalTransportRepository @Inject constructor(
             val missing = if (origins.isEmpty()) from else to
             emit(
                 LocalRoutingState.NoResults(
-                    reason = if (missing.hasPosition()) "No stops in the timetable near ${missing.displayName()}"
-                    else "No stop matches \"${missing.displayName()}\"",
+                    reason = if (missing.hasPosition()) {
+                        "No stops within 2 km of ${missing.displayName()}. That shouldn't happen in " +
+                            "Switzerland: the position or the downloaded timetable is probably wrong."
+                    } else "No stop matches \"${missing.displayName()}\"",
                     details = details(),
                 ),
             )
