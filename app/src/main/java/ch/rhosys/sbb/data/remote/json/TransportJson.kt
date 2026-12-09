@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.data.remote.dto
+package ch.rhosys.sbb.data.remote.json
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -6,26 +6,26 @@ import kotlinx.serialization.Serializable
 // ── Shared ────────────────────────────────────────────────────────────────────
 
 @Serializable
-data class LocationDto(
+data class LocationJson(
     val id: String? = null,
     val name: String? = null,
     val score: Double? = null,
-    val coordinate: CoordinateDto? = null,
+    val coordinate: CoordinateJson? = null,
     val distance: Double? = null,
     // "train" / "tram" / "bus" / "ship" / "cableway" — only present on station results.
     val icon: String? = null,
 )
 
 @Serializable
-data class CoordinateDto(
+data class CoordinateJson(
     val type: String? = null,
     val x: Double? = null,
     val y: Double? = null,
 )
 
 @Serializable
-data class StopDto(
-    val station: LocationDto? = null,
+data class StopJson(
+    val station: LocationJson? = null,
     val departure: String? = null,
     val arrival: String? = null,
     val delay: Int? = null,
@@ -35,32 +35,32 @@ data class StopDto(
 // ── /v1/connections ───────────────────────────────────────────────────────────
 
 @Serializable
-data class ConnectionsResponseDto(
-    val connections: List<ConnectionDto> = emptyList(),
-    val from: LocationDto? = null,
-    val to: LocationDto? = null,
+data class ConnectionsResponseJson(
+    val connections: List<ConnectionJson> = emptyList(),
+    val from: LocationJson? = null,
+    val to: LocationJson? = null,
 )
 
 @Serializable
-data class ConnectionDto(
-    val from: StopDto? = null,
-    val to: StopDto? = null,
+data class ConnectionJson(
+    val from: StopJson? = null,
+    val to: StopJson? = null,
     val duration: String? = null,
     val transfers: Int? = null,
     val products: List<String> = emptyList(),
-    val sections: List<SectionDto> = emptyList(),
+    val sections: List<SectionJson> = emptyList(),
 )
 
 @Serializable
-data class SectionDto(
-    val departure: StopDto? = null,
-    val arrival: StopDto? = null,
-    val journey: JourneyDto? = null,
-    val walk: WalkDto? = null,
+data class SectionJson(
+    val departure: StopJson? = null,
+    val arrival: StopJson? = null,
+    val journey: JourneyJson? = null,
+    val walk: WalkJson? = null,
 )
 
 @Serializable
-data class JourneyDto(
+data class JourneyJson(
     val name: String? = null,
     val category: String? = null,
     val number: String? = null,
@@ -69,32 +69,32 @@ data class JourneyDto(
 )
 
 @Serializable
-data class WalkDto(
+data class WalkJson(
     val duration: Int? = null,
 )
 
 // ── /v1/stationboard ─────────────────────────────────────────────────────────
 
 @Serializable
-data class StationboardResponseDto(
-    val station: LocationDto? = null,
-    val stationboard: List<JourneyEntryDto> = emptyList(),
+data class StationboardResponseJson(
+    val station: LocationJson? = null,
+    val stationboard: List<JourneyEntryJson> = emptyList(),
 )
 
 @Serializable
-data class JourneyEntryDto(
-    val stop: StopDto? = null,
+data class JourneyEntryJson(
+    val stop: StopJson? = null,
     val name: String? = null,
     val category: String? = null,
     val number: String? = null,
     val operator: String? = null,
     val to: String? = null,
-    @SerialName("passList") val passList: List<StopDto> = emptyList(),
+    @SerialName("passList") val passList: List<StopJson> = emptyList(),
 )
 
 // ── /v1/locations ─────────────────────────────────────────────────────────────
 
 @Serializable
-data class LocationsResponseDto(
-    val stations: List<LocationDto> = emptyList(),
+data class LocationsResponseJson(
+    val stations: List<LocationJson> = emptyList(),
 )

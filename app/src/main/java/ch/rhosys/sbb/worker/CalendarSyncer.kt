@@ -52,7 +52,7 @@ class CalendarSyncer @Inject constructor(
                 val lat = resolved.coordinate?.y ?: continue
                 val lng = resolved.coordinate?.x ?: continue
 
-                routeRepository.upsertCalendarRoute(
+                routeRepository.saveOrUpdateCalendarRoute(
                     calendarEventId = event.id,
                     destinationName = name,
                     destinationLat = lat,

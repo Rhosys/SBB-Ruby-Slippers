@@ -16,7 +16,7 @@ import ch.rhosys.sbb.domain.model.MapStop
 import ch.rhosys.sbb.domain.model.SearchEndpoint
 import ch.rhosys.sbb.domain.model.Stop
 import ch.rhosys.sbb.domain.model.TransportMode
-import ch.rhosys.sbb.domain.model.paretoOptimal
+import ch.rhosys.sbb.domain.model.keepUnbeaten
 import ch.rhosys.sbb.util.lowercaseAscii
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -190,7 +190,7 @@ class LocalTransportRepository @Inject constructor(
     }
 
     // One page outward from an edge of the list already shown: the [maxResults]
-    // non-dominated connections leaving nearest to [edge] — strictly after it for LATER,
+    // connections nothing else beats on every criterion, leaving nearest to [edge] — strictly after it for LATER,
     // strictly before it for EARLIER — looking no further than [span] away. Unlike the
     // first search this is bounded by count, not by a time window, so a busy route
     // pages a few minutes at a time and a quiet one jumps straight to its next train.
@@ -221,7 +221,7 @@ class LocalTransportRepository @Inject constructor(
                     !dep.isBefore(start) && !dep.isAfter(end)
                 }
                 .distinctBy { it.stableKey }
-                .paretoOptimal { it.criteria }
+                .keepUnbeaten { it.criteria }
             if (found.size >= maxResults || reach >= span) {
                 val nearestFirst = when (direction) {
                     PageDirection.LATER -> found.sortedBy { it.departure.scheduledTime }
@@ -408,7 +408,7 @@ class LocalTransportRepository @Inject constructor(
     }
 }
 
-// Haversine distance in metres between two WGS-84 coordinates.
+// Straight-line distance in metres between two GPS positions, along the Earth's curve (haversine formula).
 internal fun haversineMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
     val r = 6_371_000.0
     val dLat = Math.toRadians(lat2 - lat1)

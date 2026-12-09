@@ -7,7 +7,7 @@ package ch.rhosys.sbb.domain.model
 const val COMFORTABLE_TRANSFER_SLACK_SECONDS: Long = 5 * 60L
 
 // The single rule deciding which connections are worth showing, applied to every result
-// list whether it came from the local router or the API (see paretoOptimal). A connection
+// list whether it came from the local router or the API (see keepUnbeaten). A connection
 // is only dropped when another one is at least as good on EVERY criterion below and
 // strictly better on one — so "ride one stop, then walk back" (leaves earlier, arrives no
 // sooner) disappears, but a slower connection with fewer changes or a safer change stays.
@@ -37,9 +37,9 @@ data class JourneyCriteria(
     }
 }
 
-// Keeps every item no other item dominates. Items without criteria (missing times) are
+// Keeps every item no other item beats on every criterion. Items without criteria (missing times) are
 // always kept and never knock anything else out.
-fun <T> List<T>.paretoOptimal(criteria: (T) -> JourneyCriteria?): List<T> {
+fun <T> List<T>.keepUnbeaten(criteria: (T) -> JourneyCriteria?): List<T> {
     val all = map(criteria)
     return filterIndexed { i, _ ->
         val mine = all[i] ?: return@filterIndexed true

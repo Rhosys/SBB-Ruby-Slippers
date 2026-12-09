@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.di
+package ch.rhosys.sbb.wiring
 
 import ch.rhosys.sbb.BuildConfig
 import ch.rhosys.sbb.data.log.AppLog

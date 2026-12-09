@@ -54,7 +54,7 @@ class JourneyNotificationService : Service() {
     @Inject lateinit var prefs: UserPreferencesRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var tickJob: Job? = null
+    private var tickTask: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -66,14 +66,15 @@ class JourneyNotificationService : Service() {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        // minSdk is 29 (Q), so the foreground-service-type overload is always available.
+        // The app needs Android 10 or newer (minSdk 29), so the always-visible-notification call that
+        // takes a service type is always available.
         ServiceCompat.startForeground(
             this, NOTIFICATION_ID, placeholder, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
 
         val ticker = flow { while (true) { emit(Unit); delay(30_000) } }
 
-        tickJob = scope.launch {
+        tickTask = scope.launch {
             combine(
                 journeyStateHolder.activeJourney,
                 prefs.journeyChipShowsTotalRemaining,
@@ -107,7 +108,7 @@ class JourneyNotificationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        tickJob?.cancel()
+        tickTask?.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -301,7 +302,7 @@ private fun buildCompatNotification(
 // Android 16 (API 36) "Live Updates": promotes this ongoing notification into a status
 // bar chip with short critical text and a progress track marked with our transfer points.
 // Called via reflection rather than direct API references: this surface is brand new and
-// its exact shape isn't guaranteed across every compileSdk 36 build of the framework, so a
+// its exact shape isn't guaranteed across every Android 16 (compileSdk 36) build, so a
 // missing/renamed method fails at runtime (caught by the caller) instead of breaking the
 // build for everyone.
 private fun buildLiveUpdateNotification(

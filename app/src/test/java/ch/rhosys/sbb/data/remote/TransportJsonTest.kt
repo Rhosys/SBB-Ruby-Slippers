@@ -1,6 +1,6 @@
 package ch.rhosys.sbb.data.remote
 
-import ch.rhosys.sbb.data.remote.dto.ConnectionsResponseDto
+import ch.rhosys.sbb.data.remote.json.ConnectionsResponseJson
 import ch.rhosys.sbb.domain.model.Leg
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -10,7 +10,7 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
-class TransportDtoTest {
+class TransportJsonTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -30,7 +30,7 @@ class TransportDtoTest {
             }
         """.trimIndent()
 
-        val response = json.decodeFromString<ConnectionsResponseDto>(raw)
+        val response = json.decodeFromString<ConnectionsResponseJson>(raw)
 
         assertEquals(1, response.connections.size)
         val conn = response.connections[0]
@@ -46,7 +46,7 @@ class TransportDtoTest {
     @Test
     fun `deserializes empty connections list`() {
         val raw = """{"connections": []}"""
-        val response = json.decodeFromString<ConnectionsResponseDto>(raw)
+        val response = json.decodeFromString<ConnectionsResponseJson>(raw)
         assertEquals(0, response.connections.size)
     }
 
@@ -59,7 +59,7 @@ class TransportDtoTest {
               "meta": { "extra": true }
             }
         """.trimIndent()
-        val response = json.decodeFromString<ConnectionsResponseDto>(raw)
+        val response = json.decodeFromString<ConnectionsResponseJson>(raw)
         assertEquals(0, response.connections.size)
     }
 
@@ -91,7 +91,7 @@ class TransportDtoTest {
             }
         """.trimIndent()
 
-        val connection = json.decodeFromString<ConnectionsResponseDto>(raw).connections[0].toDomainConnection()
+        val connection = json.decodeFromString<ConnectionsResponseJson>(raw).connections[0].toDomainConnection()
 
         assertEquals(Instant.parse("2026-09-23T17:30:00Z"), connection.departure.scheduledTime)
         assertEquals("Winterthur, Lindenplatz", connection.departure.stationName)

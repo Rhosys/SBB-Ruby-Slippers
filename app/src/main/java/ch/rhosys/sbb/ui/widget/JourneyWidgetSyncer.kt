@@ -51,7 +51,7 @@ class JourneyWidgetSyncer @Inject constructor(
         }
     }
 
-    // Called by HomeViewModel when the scorer produces a best-candidate connection.
+    // Called by the Home screen's logic (HomeViewModel) when the scorer produces a best-candidate connection.
     fun onScorerResult(to: String, departTime: String, arriveTime: String, lines: String) {
         val data = ScorerWidgetData(to, departTime, arriveTime, lines)
         cachedScorerData = data
@@ -63,7 +63,7 @@ class JourneyWidgetSyncer @Inject constructor(
         }
     }
 
-    // Called by HomeViewModel when the scorer produces no result (e.g. no candidate routes found).
+    // Called by the Home screen's logic when the scorer produces no result (e.g. no candidate routes found).
     fun clearScorerResult() {
         cachedScorerData = null
         if (journeyStateHolder.activeJourney.value == null) {

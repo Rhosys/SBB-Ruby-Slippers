@@ -71,8 +71,8 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState
 
-    private var quickSearchSuggestJob: Job? = null
-    private var quickSearchLocalSuggestJob: Job? = null
+    private var quickSearchSuggestTask: Job? = null
+    private var quickSearchLocalSuggestTask: Job? = null
 
     init {
         viewModelScope.launch { infer() }
@@ -110,17 +110,17 @@ class HomeViewModel @Inject constructor(
     // ASCII-only lowercase key so accented station names never collapse together.
     fun onQuickSearchTextChanged(value: String) {
         _uiState.value = _uiState.value.copy(quickSearchText = value, quickSearchSuggestions = emptyList())
-        quickSearchLocalSuggestJob?.cancel()
-        quickSearchSuggestJob?.cancel()
+        quickSearchLocalSuggestTask?.cancel()
+        quickSearchSuggestTask?.cancel()
         if (value.length >= 2) {
             _uiState.value = _uiState.value.copy(isQuickSearchSuggesting = true)
-            quickSearchLocalSuggestJob = viewModelScope.launch {
+            quickSearchLocalSuggestTask = viewModelScope.launch {
                 val local = localRouter.searchStopNames(value).map { it.name }
                 _uiState.value = _uiState.value.copy(
                     quickSearchSuggestions = mergeSuggestionNames(local, _uiState.value.quickSearchSuggestions)
                 )
             }
-            quickSearchSuggestJob = viewModelScope.launch {
+            quickSearchSuggestTask = viewModelScope.launch {
                 delay(300)
                 runCatching { transportRepository.getLocations(value) }
                     .onSuccess { resp ->
@@ -147,8 +147,8 @@ class HomeViewModel @Inject constructor(
     }
 
     fun selectQuickSearchSuggestion(name: String) {
-        quickSearchLocalSuggestJob?.cancel()
-        quickSearchSuggestJob?.cancel()
+        quickSearchLocalSuggestTask?.cancel()
+        quickSearchSuggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             quickSearchText = name,
             quickSearchSuggestions = emptyList(),

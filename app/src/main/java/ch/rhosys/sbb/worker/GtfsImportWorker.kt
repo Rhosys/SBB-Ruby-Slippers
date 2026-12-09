@@ -50,7 +50,7 @@ class GtfsImportWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val url = inputData.getString(KEY_URL) ?: GTFS_FEED_URL
         val requestBuilder = Request.Builder().url(url)
-        if (store.hasCurrentFormat()) store.lastEtag()?.let { requestBuilder.header("If-None-Match", it) }
+        if (store.hasCurrentFormat()) store.lastVersionTag()?.let { requestBuilder.header("If-None-Match", it) }
 
         val response = try {
             okHttpClient.newCall(requestBuilder.build()).execute()
@@ -68,7 +68,7 @@ class GtfsImportWorker @AssistedInject constructor(
             return if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
 
-        val newEtag = response.header("ETag")
+        val newVersionTag = response.header("ETag")
 
         val files = try {
             response.body!!.use { body ->
@@ -85,7 +85,7 @@ class GtfsImportWorker @AssistedInject constructor(
         }
 
         store.write(parsed)
-        if (newEtag != null) store.writeEtag(newEtag)
+        if (newVersionTag != null) store.writeVersionTag(newVersionTag)
         store.writeUrl(url)
         localRepo.invalidate()
         scheduleFahrplanwechsel(applicationContext)

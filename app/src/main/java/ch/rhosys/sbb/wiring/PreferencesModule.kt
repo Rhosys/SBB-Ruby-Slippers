@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.di
+package ch.rhosys.sbb.wiring
 
 import android.content.Context
 import androidx.datastore.core.DataStore

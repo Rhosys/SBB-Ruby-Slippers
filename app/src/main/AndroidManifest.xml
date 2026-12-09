@@ -39,7 +39,7 @@
         </activity>
 
         <receiver
-            android:name=".ui.journey.JourneyGeofenceReceiver"
+            android:name=".ui.journey.JourneyArrivalReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="ch.rhosys.sbb.GEOFENCE_TRANSITION" />

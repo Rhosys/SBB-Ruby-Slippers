@@ -44,7 +44,7 @@ private val SWISS_ZONE = ZoneId.of("Europe/Zurich")
 private const val TAG = "ConnectionSearch"
 
 // What the search screen shows when the API call fails. The full response (body
-// included) is in Settings → Logs and logcat; this only has to say what happened.
+// included) is in Settings → Logs and the Android device log (logcat); this only has to say what happened.
 internal fun searchErrorText(e: Throwable): String = when (e) {
     is HttpException -> {
         // HTTP/2 responses carry no reason phrase, so name the common ones ourselves.
@@ -159,14 +159,14 @@ class ConnectionSearchViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ConnectionSearchUiState())
     val uiState: StateFlow<ConnectionSearchUiState> = _uiState
 
-    private var fromSuggestJob: Job? = null
-    private var toSuggestJob: Job? = null
-    private var fromLocalSuggestJob: Job? = null
-    private var toLocalSuggestJob: Job? = null
-    private var autoSearchJob: Job? = null
+    private var fromSuggestTask: Job? = null
+    private var toSuggestTask: Job? = null
+    private var fromLocalSuggestTask: Job? = null
+    private var toLocalSuggestTask: Job? = null
+    private var autoSearchTask: Job? = null
     // The running search. A new search cancels it, so an older one (e.g. for half-typed
     // text) can't finish late and overwrite the newer one's results with its own.
-    private var searchJob: Job? = null
+    private var searchTask: Job? = null
 
     // The exact endpoints the currently-displayed connections were resolved against —
     // reused by openTripReview so the review matches what was actually searched instead
@@ -207,8 +207,8 @@ class ConnectionSearchViewModel @Inject constructor(
     }
 
     private fun applyIncomingRequest(request: SearchNavigationBridge.Request) {
-        fromLocalSuggestJob?.cancel(); fromSuggestJob?.cancel()
-        toLocalSuggestJob?.cancel(); toSuggestJob?.cancel()
+        fromLocalSuggestTask?.cancel(); fromSuggestTask?.cancel()
+        toLocalSuggestTask?.cancel(); toSuggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             fromText = request.from,
             toText = request.to,
@@ -270,8 +270,8 @@ class ConnectionSearchViewModel @Inject constructor(
     }
 
     fun selectRecentSearch(item: TripHistoryItem) {
-        fromLocalSuggestJob?.cancel(); fromSuggestJob?.cancel()
-        toLocalSuggestJob?.cancel(); toSuggestJob?.cancel()
+        fromLocalSuggestTask?.cancel(); fromSuggestTask?.cancel()
+        toLocalSuggestTask?.cancel(); toSuggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             fromText = item.fromName,
             toText = item.toName,
@@ -296,17 +296,17 @@ class ConnectionSearchViewModel @Inject constructor(
             fromBadgeStationName = null,
             message = null,
         )
-        fromLocalSuggestJob?.cancel()
-        fromSuggestJob?.cancel()
+        fromLocalSuggestTask?.cancel()
+        fromSuggestTask?.cancel()
         if (value.length >= 2) {
             _uiState.value = _uiState.value.copy(isFromSuggesting = true)
-            fromLocalSuggestJob = viewModelScope.launch {
+            fromLocalSuggestTask = viewModelScope.launch {
                 val local = localRouter.searchStopNames(value).map { it.name }
                 _uiState.value = _uiState.value.copy(
                     fromSuggestions = mergeSuggestionNames(local, _uiState.value.fromSuggestions)
                 )
             }
-            fromSuggestJob = viewModelScope.launch {
+            fromSuggestTask = viewModelScope.launch {
                 delay(300)
                 runCatching { repository.getLocations(value) }
                     .onSuccess { resp ->
@@ -331,17 +331,17 @@ class ConnectionSearchViewModel @Inject constructor(
             toBadgeStationName = null,
             message = null,
         )
-        toLocalSuggestJob?.cancel()
-        toSuggestJob?.cancel()
+        toLocalSuggestTask?.cancel()
+        toSuggestTask?.cancel()
         if (value.length >= 2) {
             _uiState.value = _uiState.value.copy(isToSuggesting = true)
-            toLocalSuggestJob = viewModelScope.launch {
+            toLocalSuggestTask = viewModelScope.launch {
                 val local = localRouter.searchStopNames(value).map { it.name }
                 _uiState.value = _uiState.value.copy(
                     toSuggestions = mergeSuggestionNames(local, _uiState.value.toSuggestions)
                 )
             }
-            toSuggestJob = viewModelScope.launch {
+            toSuggestTask = viewModelScope.launch {
                 delay(300)
                 runCatching { repository.getLocations(value) }
                     .onSuccess { resp ->
@@ -371,8 +371,8 @@ class ConnectionSearchViewModel @Inject constructor(
     }
 
     fun selectFromSuggestion(name: String) {
-        fromLocalSuggestJob?.cancel()
-        fromSuggestJob?.cancel()
+        fromLocalSuggestTask?.cancel()
+        fromSuggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             fromText = name, fromSuggestions = emptyList(), isFromSuggesting = false, fromBadgeStationName = null,
         )
@@ -380,8 +380,8 @@ class ConnectionSearchViewModel @Inject constructor(
     }
 
     fun selectToSuggestion(name: String) {
-        toLocalSuggestJob?.cancel()
-        toSuggestJob?.cancel()
+        toLocalSuggestTask?.cancel()
+        toSuggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             toText = name, toSuggestions = emptyList(), isToSuggesting = false, toBadgeStationName = null,
         )
@@ -392,8 +392,8 @@ class ConnectionSearchViewModel @Inject constructor(
     // stop name for the badge, so the field always reflects where the user actually is
     // right now rather than wherever they were the last time this was tapped.
     fun fillFromWithNearestStop() {
-        fromLocalSuggestJob?.cancel()
-        fromSuggestJob?.cancel()
+        fromLocalSuggestTask?.cancel()
+        fromSuggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             fromText = SearchEndpoint.CURRENT_LOCATION_LABEL,
             fromSuggestions = emptyList(),
@@ -409,8 +409,8 @@ class ConnectionSearchViewModel @Inject constructor(
     }
 
     fun fillToWithNearestStop() {
-        toLocalSuggestJob?.cancel()
-        toSuggestJob?.cancel()
+        toLocalSuggestTask?.cancel()
+        toSuggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             toText = SearchEndpoint.CURRENT_LOCATION_LABEL,
             toSuggestions = emptyList(),
@@ -434,9 +434,9 @@ class ConnectionSearchViewModel @Inject constructor(
 
     // Debounced while typing; immediate right after a discrete selection (suggestion tap, GPS fill).
     private fun scheduleAutoSearch(immediate: Boolean = false) {
-        autoSearchJob?.cancel()
+        autoSearchTask?.cancel()
         if (_uiState.value.fromText.isBlank() || _uiState.value.toText.isBlank()) return
-        autoSearchJob = viewModelScope.launch {
+        autoSearchTask = viewModelScope.launch {
             if (!immediate) delay(500)
             search()
         }
@@ -486,8 +486,8 @@ class ConnectionSearchViewModel @Inject constructor(
         val to   = _uiState.value.toText.trim()
         if (to.isBlank()) return
 
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
+        searchTask?.cancel()
+        searchTask = viewModelScope.launch {
             try {
                 runSearch(from, to)
             } catch (e: kotlinx.coroutines.CancellationException) {

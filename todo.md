@@ -86,13 +86,13 @@ The portal hosts many unrelated products (OJP 1.0/2.0, OJP Fare, SIRI-PT/ET/SX, 
 Formation Service, road-traffic counters/lights, CKAN, ...) and issues a separate
 token per product you subscribe to — but **for now, this app only needs one**:
 subscribe an app profile to the **`GTFS-RT`** product. That's the one whose key
-authenticates `GtfsRtRefreshWorker`'s requests. Nothing else the app calls today sits
+authenticates `LiveDelayRefreshWorker`'s requests. Nothing else the app calls today sits
 behind this portal's auth: the GTFS static download (`GtfsImportWorker`) is an
 unauthenticated public link, and `transport.opendata.ch` (connections/stationboard/
 location search) is a separate, unrelated, no-auth API.
 
-The app-side wiring for this is already done — `UserPreferencesRepository.rtToken`,
-the token-entry field in `SettingsScreen`, and `GtfsRtRefreshWorker` reading the
+The app-side wiring for this is already done — `UserPreferencesRepository.liveDelayToken`,
+the token-entry field in `SettingsScreen`, and `LiveDelayRefreshWorker` reading the
 token live via Hilt injection (not `WorkManager inputData`) all exist. What's left is
 purely the out-of-repo action: actually registering, subscribing to `GTFS-RT`, and
 pasting the resulting token into Settings.
@@ -180,8 +180,8 @@ And update the two worker constants:
 // GtfsImportWorker
 private const val GTFS_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/static.zip"
 
-// GtfsRtRefreshWorker
-private const val RT_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/realtime.pb"
+// LiveDelayRefreshWorker
+private const val LIVE_DELAY_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/realtime.pb"
 ```
 
 ---
@@ -190,7 +190,7 @@ private const val RT_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/realtime.pb"
 
 All endpoints return JSON except the GTFS feeds (binary/ZIP).  The Android app
 uses Retrofit + kotlinx-serialization; field names must match the DTOs in
-`data/remote/dto/TransportDtos.kt` exactly.
+`data/remote/json/TransportJson.kt` exactly.
 
 ---
 
@@ -204,7 +204,7 @@ Proxy to `transport.opendata.ch/v1/connections`.
 | `to` | string | — | Station name or GTFS `stop_id` |
 | `limit` | int | 4 | Max connections to return |
 
-**Response** (`ConnectionsResponseDto`):
+**Response** (`ConnectionsResponseJson`):
 ```json
 {
   "connections": [
@@ -272,7 +272,7 @@ Proxy to `transport.opendata.ch/v1/stationboard`.
 | `station` | string | — |
 | `limit` | int | 10 |
 
-**Response** (`StationboardResponseDto`):
+**Response** (`StationboardResponseJson`):
 ```json
 {
   "station": { "id": "8503000", "name": "Zürich HB",
@@ -315,7 +315,7 @@ Proxy to `transport.opendata.ch/v1/locations`.  Accepts either:
 - `?query=<name>` — station/stop name search
 - `?x=<longitude>&y=<latitude>` — reverse geocode (WGS-84, decimal degrees)
 
-**Response** (`LocationsResponseDto`):
+**Response** (`LocationsResponseJson`):
 ```json
 {
   "stations": [
@@ -366,9 +366,9 @@ Serve the current GTFS-RT `FeedMessage` as a raw protobuf binary.
   backend caches and fans out to all clients so only one upstream request fires per
   30 s window regardless of concurrent Android clients).
 
-**GtfsRtRefreshWorker** (`worker/GtfsRtRefreshWorker.kt`) calls this URL every 15 min
-(background) and the `GtfsRtDecoder` in the app parses the protobuf binary directly.
-Update `RT_FEED_URL` as shown at the top of this section.
+**LiveDelayRefreshWorker** (`worker/LiveDelayRefreshWorker.kt`) calls this URL every 15 min
+(background) and the `LiveDelayFeedDecoder` in the app parses the protobuf binary directly.
+Update `LIVE_DELAY_FEED_URL` as shown at the top of this section.
 
 The feed contains two message types the app decodes:
 - `TripUpdate` (field 5 in `FeedEntity`) — per-stop departure/arrival delays in seconds
@@ -446,13 +446,13 @@ B2P in-app purchase is not yet wired up.
 URI sketch: `sbb://journey?from=<id>&to=<id>&date=<ISO>&via=<id>` (spec TBD).
 
 ### 🔲 RT per-leg delay overlays
-`GtfsRtStore` is wired into `JourneysViewModel` for service-alert banners, but
+`LiveDelayStore` is wired into `JourneysViewModel` for service-alert banners, but
 per-leg delay overlays (**"+X min"** in red on individual stops in `TripReviewScreen`
 and the active-journey card in `JourneysScreen`) are not yet shown.
 
 Requires: `stationId` on `Stop` objects from the remote API path (already present
 on locally-routed stops from GTFS data). Once stationIds are populated for API
-connections, look up the delay from `GtfsRtStore.delayFor(stationId, tripId)` and
+connections, look up the delay from `LiveDelayStore.delayFor(stationId, tripId)` and
 render the delta inline with each stop row.
 
 ### 🔲 Sector/platform recommendations

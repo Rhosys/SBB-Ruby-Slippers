@@ -25,10 +25,10 @@ class PlacePhotoStore @Inject constructor(
     private val photoDir: File
         get() = File(context.filesDir, "place_photos").apply { mkdirs() }
 
-    suspend fun copyToLocalStorage(sourceUri: Uri): String? = withContext(Dispatchers.IO) {
+    suspend fun copyToLocalStorage(pickedPhoto: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
             val destination = File(photoDir, "${UUID.randomUUID()}.jpg")
-            val copied = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            val copied = context.contentResolver.openInputStream(pickedPhoto)?.use { input ->
                 destination.outputStream().use { output -> input.copyTo(output) }
                 true
             } ?: false
@@ -37,13 +37,13 @@ class PlacePhotoStore @Inject constructor(
     }
 
     /** No-ops for anything that isn't a file we manage (e.g. a legacy content:// value). */
-    suspend fun delete(managedUriString: String?) {
-        if (managedUriString == null) return
+    suspend fun delete(storedPhotoLocation: String?) {
+        if (storedPhotoLocation == null) return
         withContext(Dispatchers.IO) {
             runCatching {
-                val uri = managedUriString.toUri()
-                if (uri.scheme != "file") return@runCatching
-                val path = uri.path ?: return@runCatching
+                val storedLink = storedPhotoLocation.toUri()
+                if (storedLink.scheme != "file") return@runCatching
+                val path = storedLink.path ?: return@runCatching
                 File(path).takeIf { it.parentFile == photoDir }?.delete()
             }
         }

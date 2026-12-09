@@ -6,7 +6,7 @@ import ch.rhosys.sbb.data.local.location.LocationProvider
 import ch.rhosys.sbb.data.local.preferences.UserPreferencesRepository
 import ch.rhosys.sbb.data.local.routing.LocalTransportRepository
 import ch.rhosys.sbb.data.local.routing.haversineMeters
-import ch.rhosys.sbb.data.remote.dto.LocationDto
+import ch.rhosys.sbb.data.remote.json.LocationJson
 import ch.rhosys.sbb.domain.TransportRepository
 import ch.rhosys.sbb.domain.model.MapStop
 import ch.rhosys.sbb.domain.model.TransportMode
@@ -49,7 +49,7 @@ class StopMapViewModel @Inject constructor(
 
     private var hasLocalStops = false
     private var lastApiQuery: Pair<Double, Double>? = null
-    private var apiJob: Job? = null
+    private var apiTask: Job? = null
 
     init {
         locationProvider.refreshNow()
@@ -57,7 +57,7 @@ class StopMapViewModel @Inject constructor(
             val local = localRouter.mapStops()
             if (local.isNotEmpty()) {
                 hasLocalStops = true
-                apiJob?.cancel()
+                apiTask?.cancel()
                 _stops.value = local
             }
         }
@@ -70,8 +70,8 @@ class StopMapViewModel @Inject constructor(
         if (hasLocalStops) return
         val last = lastApiQuery
         if (last != null && haversineMeters(last.first, last.second, lat, lng) < API_REQUERY_METERS) return
-        apiJob?.cancel()
-        apiJob = viewModelScope.launch {
+        apiTask?.cancel()
+        apiTask = viewModelScope.launch {
             delay(400)
             lastApiQuery = lat to lng
             val response = runCatching { transportRepository.getLocationsByCoordinate(lat, lng) }.getOrNull()
@@ -86,7 +86,7 @@ class StopMapViewModel @Inject constructor(
 // The API's coordinate x/y axis order has been read both ways elsewhere in this app;
 // inside Switzerland latitude (45.8–47.8) is always the larger of the two values
 // (longitude 5.9–10.5), so the order is taken from the values themselves.
-private fun LocationDto.toMapStop(): MapStop? {
+private fun LocationJson.toMapStop(): MapStop? {
     if (id == null) return null
     val stopName = name ?: return null
     val x = coordinate?.x ?: return null

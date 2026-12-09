@@ -10,8 +10,12 @@ Rules and conventions for every session.
 generally, and assume they do **not** know the words specific to one language, framework,
 library or tool (Kotlin, Android, Jetpack Compose, Gradle, GTFS, …), nor words you made up.
 
-Applies to everything a person reads: chat replies, commit messages, PR text, docs and
-code comments.
+Applies to everything a person reads: chat replies, commit messages, PR text, docs,
+code comments, text the app shows, and the names we choose in code (`searchTask`, not
+`searchJob`; `LiveDelayStore`, not `GtfsRtStore`). Names the language or a library defines
+(`StateFlow`, `Uri`, `@Dao`) can't change: explain them in a comment where they matter.
+Never rename something saved on phones (database columns, settings keys, file names):
+keep the stored name, e.g. `@ColumnInfo(name = "photoUri") val photoLocation`.
 
 - Say what a thing **does**, in plain product words, instead of its framework name:
   "background task", not "coroutine"; "keep a handle on it so it can be stopped", not
@@ -73,7 +77,7 @@ app/src/main/java/ch/rhosys/sbb/
       photo/PlacePhotoStore.kt         ← copies picked place photos into filesDir (Auto Backup-safe)
       db/
         AppDatabase.kt                 ← on-device database (Room): places, saved_routes, recurring_routes, trip_history
-        dao/{Place,SavedRoute,RecurringRoute,TripHistory}Dao.kt  ← the queries for each table
+        queries/{Place,SavedRoute,RecurringRoute,TripHistory}Queries.kt  ← the queries for each table
         entity/                        ← table row types + converters to/from the app's own types
       preferences/UserPreferencesRepository.kt  ← settings storage (DataStore): keys + live-updating values
       repository/
@@ -82,9 +86,9 @@ app/src/main/java/ch/rhosys/sbb/
     remote/
       ApiTransportRepository.kt        ← implements domain/TransportRepository; resolves GPS → name
       TransportApi.kt                  ← the HTTP calls to transport.opendata.ch (Retrofit)
-      dto/TransportDtos.kt             ← the API's raw JSON shapes (never passed to the UI)
-  di/                                  ← wiring: which implementation each part of the app gets (Hilt)
-    DatabaseModule.kt                  ← provides AppDatabase, DAOs, binds Place/RouteRepository
+      json/TransportJson.kt            ← the API's raw JSON shapes (never passed to the UI)
+  wiring/                              ← which implementation each part of the app gets (Hilt)
+    DatabaseModule.kt                  ← provides AppDatabase, the table queries, binds Place/RouteRepository
     NetworkModule.kt                   ← provides OkHttp, Json, Retrofit, TransportApi, binds ApiTransportRepository
     PreferencesModule.kt               ← provides DataStore<Preferences>
   domain/
@@ -125,7 +129,7 @@ app/src/main/java/ch/rhosys/sbb/
   worker/
     CalendarSyncWorker.kt              ← background job: syncs calendar events → saved routes
     GtfsImportWorker.kt                ← background job: daily check for a new timetable download (auto-detects the yearly timetable change)
-    GtfsRtRefreshWorker.kt             ← background job: every 15 min, fetches live delays (skips if no API token)
+    LiveDelayRefreshWorker.kt             ← background job: every 15 min, fetches live delays (skips if no API token)
 app/src/main/res/xml/departure_widget_info.xml
 wear/src/main/java/ch/rhosys/sbb/wear/   ← Wear OS watch app (same app ID + signing key as the phone app, which phone↔watch sync requires;
                                           version codes: root build.gradle.kts — major·minor·build·device, 0 phone / 1 watch)
@@ -186,7 +190,7 @@ first (`LocalTransportRepository.pageConnections`; via the API, its `time` + `is
 
 - **Expected delay in local routing**: every transfer is planned against the incoming leg's
   expected arrival (`ExpectedDelayProvider`), but only `ExpectedDelayProvider.NONE` exists —
-  the live-delay store (`GtfsRtStore`) looks trips up by an ID our compacted timetable doesn't keep. API results use
+  the live-delay store (`LiveDelayStore`) looks trips up by an ID our compacted timetable doesn't keep. API results use
   their real-time arrival delay (`Leg.Transit.expectedDelayMinutes` defaults to it).
 
 - **Live per-leg delays**: the live-delay store feeds the Journeys screen's banner alerts;
@@ -201,7 +205,7 @@ first (`LocalTransportRepository.pageConnections`; via the API, its `time` + `is
 - **Android Auto Backup**: already wired up (`AndroidManifest.xml` → `backup_rules.xml` /
   `data_extraction_rules.xml`, excluding only the downloaded timetable), covering the database
   (places, saved/recurring routes, trip history) and settings. The database is set to write
-  straight into its one file (`JournalMode.TRUNCATE`, `di/DatabaseModule.kt`) rather than
+  straight into its one file (`JournalMode.TRUNCATE`, `wiring/DatabaseModule.kt`) rather than
   keep recent writes in a side file, so Auto Backup's plain file copy never misses them. Place
   photos are copied into the app's own storage (`filesDir/place_photos/`) at pick time
   (`PlacePhotoStore`): the photo picker only hands over a temporary link, which backup can't
@@ -217,7 +221,7 @@ no-auth Swiss transport open-data API. Main endpoints:
 
 Rate limit: ~1 000 requests/day, 3 route searches/min (per network address). Enough for
 one phone. Live delays/cancellations come from `opentransportdata.swiss`'s live-delay feed
-(GTFS-RT, the real-time add-on to the GTFS timetable format; `GtfsRtRefreshWorker`) — needs
+(GTFS-RT, the real-time add-on to the GTFS timetable format; `LiveDelayRefreshWorker`) — needs
 a free API token (see `todo.md`, Todo 5). OJP (the Swiss journey-planner API) is not used for
 routing or live data; the only reason to ever touch it is its fares endpoint, for a
 not-yet-built Fares feature.

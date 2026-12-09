@@ -36,10 +36,10 @@ class UserPreferencesRepository @Inject constructor(
         val CALENDAR_SYNC_INTERVAL_HOURS = intPreferencesKey("calendar_sync_interval_hours")
         val HAS_COMPLETED_ONBOARDING  = booleanPreferencesKey("has_completed_onboarding")
         val ACTIVE_JOURNEY            = stringPreferencesKey("active_journey")
-        val RT_TOKEN                  = stringPreferencesKey("rt_token")
-        val RT_LAST_SUCCESS_EPOCH     = longPreferencesKey("rt_last_success_epoch")
-        val RT_LAST_ERROR_EPOCH       = longPreferencesKey("rt_last_error_epoch")
-        val RT_LAST_ERROR_MESSAGE     = stringPreferencesKey("rt_last_error_message")
+        val LIVE_DELAY_TOKEN                  = stringPreferencesKey("rt_token")
+        val LIVE_DELAY_LAST_SUCCESS_EPOCH     = longPreferencesKey("rt_last_success_epoch")
+        val LIVE_DELAY_LAST_ERROR_EPOCH       = longPreferencesKey("rt_last_error_epoch")
+        val LIVE_DELAY_LAST_ERROR_MESSAGE     = stringPreferencesKey("rt_last_error_message")
         // Status bar chip (Android 16+ Live Updates) content: next change vs. total trip remaining.
         // Base-map feature groups the user switched off on the stop map (MapLayerGroup names).
         val HIDDEN_MAP_LAYERS         = stringSetPreferencesKey("hidden_map_layers")
@@ -52,10 +52,10 @@ class UserPreferencesRepository @Inject constructor(
     val calendarSyncEnabled: Flow<Boolean> = dataStore.data.map { it[CALENDAR_SYNC_ENABLED] ?: false }
     val calendarSyncIntervalHours: Flow<Int> = dataStore.data.map { it[CALENDAR_SYNC_INTERVAL_HOURS] ?: 4 }
     val hasCompletedOnboarding: Flow<Boolean> = dataStore.data.map { it[HAS_COMPLETED_ONBOARDING] ?: false }
-    val rtToken: Flow<String>         = dataStore.data.map { it[RT_TOKEN] ?: "" }
-    val rtLastSuccessEpoch: Flow<Long?> = dataStore.data.map { it[RT_LAST_SUCCESS_EPOCH] }
-    val rtLastErrorEpoch: Flow<Long?> = dataStore.data.map { it[RT_LAST_ERROR_EPOCH] }
-    val rtLastErrorMessage: Flow<String?> = dataStore.data.map { it[RT_LAST_ERROR_MESSAGE] }
+    val liveDelayToken: Flow<String>         = dataStore.data.map { it[LIVE_DELAY_TOKEN] ?: "" }
+    val liveDelayLastSuccessEpoch: Flow<Long?> = dataStore.data.map { it[LIVE_DELAY_LAST_SUCCESS_EPOCH] }
+    val liveDelayLastErrorEpoch: Flow<Long?> = dataStore.data.map { it[LIVE_DELAY_LAST_ERROR_EPOCH] }
+    val liveDelayLastErrorMessage: Flow<String?> = dataStore.data.map { it[LIVE_DELAY_LAST_ERROR_MESSAGE] }
     val journeyChipShowsTotalRemaining: Flow<Boolean> =
         dataStore.data.map { it[JOURNEY_CHIP_SHOWS_TOTAL_REMAINING] ?: true }
     val activeJourney: Flow<PersistedJourney?> = dataStore.data.map { prefs ->
@@ -68,11 +68,11 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setCalendarSyncEnabled(enabled: Boolean) = dataStore.edit { it[CALENDAR_SYNC_ENABLED] = enabled }
     suspend fun setCalendarSyncIntervalHours(hours: Int) = dataStore.edit { it[CALENDAR_SYNC_INTERVAL_HOURS] = hours }
     suspend fun setHasCompletedOnboarding(done: Boolean) = dataStore.edit { it[HAS_COMPLETED_ONBOARDING] = done }
-    suspend fun setRtToken(token: String) = dataStore.edit { it[RT_TOKEN] = token }
-    suspend fun recordRtSuccess(epochSecond: Long) = dataStore.edit { it[RT_LAST_SUCCESS_EPOCH] = epochSecond }
-    suspend fun recordRtError(epochSecond: Long, message: String) = dataStore.edit {
-        it[RT_LAST_ERROR_EPOCH] = epochSecond
-        it[RT_LAST_ERROR_MESSAGE] = message
+    suspend fun setLiveDelayToken(token: String) = dataStore.edit { it[LIVE_DELAY_TOKEN] = token }
+    suspend fun recordLiveDelaySuccess(epochSecond: Long) = dataStore.edit { it[LIVE_DELAY_LAST_SUCCESS_EPOCH] = epochSecond }
+    suspend fun recordLiveDelayError(epochSecond: Long, message: String) = dataStore.edit {
+        it[LIVE_DELAY_LAST_ERROR_EPOCH] = epochSecond
+        it[LIVE_DELAY_LAST_ERROR_MESSAGE] = message
     }
 
     val hiddenMapLayers: Flow<Set<String>> = dataStore.data.map { it[HIDDEN_MAP_LAYERS] ?: emptySet() }

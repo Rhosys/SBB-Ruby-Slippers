@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.data.local.db.dao
+package ch.rhosys.sbb.data.local.db.queries
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -8,7 +8,7 @@ import ch.rhosys.sbb.data.local.db.entity.TripHistoryEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface TripHistoryDao {
+interface TripHistoryQueries {
     @Query("SELECT * FROM trip_history ORDER BY searchedAtMillis DESC LIMIT 50")
     fun getRecentHistory(): Flow<List<TripHistoryEntity>>
 

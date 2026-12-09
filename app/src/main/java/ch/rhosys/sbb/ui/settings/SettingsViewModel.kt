@@ -7,7 +7,7 @@ import ch.rhosys.sbb.data.local.preferences.UserPreferencesRepository
 import ch.rhosys.sbb.worker.CalendarSyncResult
 import ch.rhosys.sbb.worker.CalendarSyncWorker
 import ch.rhosys.sbb.worker.CalendarSyncer
-import ch.rhosys.sbb.worker.GtfsRtRefreshWorker
+import ch.rhosys.sbb.worker.LiveDelayRefreshWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
@@ -27,16 +27,16 @@ data class SettingsUiState(
     val switchThresholdMinutes: Int = 1,
     val calendarSyncEnabled: Boolean = false,
     val calendarSyncIntervalHours: Int = 4,
-    val rtToken: String = "",
-    val rtLastSuccessEpoch: Long? = null,
-    val rtLastErrorEpoch: Long? = null,
-    val rtLastErrorMessage: String? = null,
+    val liveDelayToken: String = "",
+    val liveDelayLastSuccessEpoch: Long? = null,
+    val liveDelayLastErrorEpoch: Long? = null,
+    val liveDelayLastErrorMessage: String? = null,
     val calendarSyncing: Boolean = false,
     val calendarSyncError: String? = null,
     val journeyChipShowsTotalRemaining: Boolean = true,
 )
 
-private data class RtStatus(
+private data class LiveDelayStatus(
     val token: String,
     val lastSuccessEpoch: Long?,
     val lastErrorEpoch: Long?,
@@ -57,21 +57,21 @@ class SettingsViewModel @Inject constructor(
         combine(prefs.walkingPaceKmh, prefs.runningPaceKmh, prefs.switchThresholdMinutes) { w, r, t -> Triple(w, r, t) },
         combine(prefs.calendarSyncEnabled, prefs.calendarSyncIntervalHours) { e, i -> e to i },
         combine(
-            prefs.rtToken, prefs.rtLastSuccessEpoch, prefs.rtLastErrorEpoch, prefs.rtLastErrorMessage,
-        ) { token, successEpoch, errorEpoch, errorMsg -> RtStatus(token, successEpoch, errorEpoch, errorMsg) },
+            prefs.liveDelayToken, prefs.liveDelayLastSuccessEpoch, prefs.liveDelayLastErrorEpoch, prefs.liveDelayLastErrorMessage,
+        ) { token, successEpoch, errorEpoch, errorMsg -> LiveDelayStatus(token, successEpoch, errorEpoch, errorMsg) },
         combine(calendarSyncing, calendarSyncError) { syncing, error -> syncing to error },
         prefs.journeyChipShowsTotalRemaining,
-    ) { (walking, running, threshold), (calSync, calInterval), rt, (syncing, error), chipShowsTotal ->
+    ) { (walking, running, threshold), (calSync, calInterval), liveDelay, (syncing, error), chipShowsTotal ->
         SettingsUiState(
             walkingPaceKmh = walking,
             runningPaceKmh = running,
             switchThresholdMinutes = threshold,
             calendarSyncEnabled = calSync,
             calendarSyncIntervalHours = calInterval,
-            rtToken = rt.token,
-            rtLastSuccessEpoch = rt.lastSuccessEpoch,
-            rtLastErrorEpoch = rt.lastErrorEpoch,
-            rtLastErrorMessage = rt.lastErrorMessage,
+            liveDelayToken = liveDelay.token,
+            liveDelayLastSuccessEpoch = liveDelay.lastSuccessEpoch,
+            liveDelayLastErrorEpoch = liveDelay.lastErrorEpoch,
+            liveDelayLastErrorMessage = liveDelay.lastErrorMessage,
             calendarSyncing = syncing,
             calendarSyncError = error,
             journeyChipShowsTotalRemaining = chipShowsTotal,
@@ -129,17 +129,17 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private var rtTriggerJob: Job? = null
+    private var liveDelayCheckTask: Job? = null
 
-    fun setRtToken(token: String) {
-        viewModelScope.launch { prefs.setRtToken(token) }
+    fun setLiveDelayToken(token: String) {
+        viewModelScope.launch { prefs.setLiveDelayToken(token) }
 
         // Checked only once typing pauses: checking on every keystroke would flood the live-delay feed.
-        rtTriggerJob?.cancel()
+        liveDelayCheckTask?.cancel()
         if (token.isNotBlank()) {
-            rtTriggerJob = viewModelScope.launch {
+            liveDelayCheckTask = viewModelScope.launch {
                 delay(800)
-                GtfsRtRefreshWorker.triggerOnce(context)
+                LiveDelayRefreshWorker.triggerOnce(context)
             }
         }
     }

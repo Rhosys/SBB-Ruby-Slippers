@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.di
+package ch.rhosys.sbb.wiring
 
 import android.content.Context
 import ch.rhosys.sbb.data.local.routing.gtfs.GtfsNetworkStore

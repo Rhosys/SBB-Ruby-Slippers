@@ -37,7 +37,7 @@ class OnboardingViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState
 
-    private var suggestJob: Job? = null
+    private var suggestTask: Job? = null
 
     fun onHomeNameChanged(name: String) {
         _uiState.value = _uiState.value.copy(
@@ -46,9 +46,9 @@ class OnboardingViewModel @Inject constructor(
             homeLng = null,
             homeSuggestions = emptyList(),
         )
-        suggestJob?.cancel()
+        suggestTask?.cancel()
         if (name.length >= 2) {
-            suggestJob = viewModelScope.launch {
+            suggestTask = viewModelScope.launch {
                 delay(300)
                 runCatching { transportRepository.getLocations(name) }
                     .onSuccess { resp ->
@@ -66,7 +66,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun selectHomeSuggestion(suggestion: PlaceSuggestion) {
-        suggestJob?.cancel()
+        suggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             homeNameInput = suggestion.name,
             homeLat = suggestion.lat,
@@ -76,7 +76,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun fillHomeWithNearestStop() {
-        suggestJob?.cancel()
+        suggestTask?.cancel()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLocatingHome = true, homeSuggestions = emptyList())
             val location = locationProvider.getLocationOrNull()
@@ -108,7 +108,7 @@ class OnboardingViewModel @Inject constructor(
             if (name.isNotBlank()) {
                 val lat = state.homeLat ?: 47.3769
                 val lng = state.homeLng ?: 8.5417
-                placeRepository.upsertPlace(name = name, lat = lat, lng = lng)
+                placeRepository.saveOrUpdatePlace(name = name, lat = lat, lng = lng)
             }
             prefs.setHasCompletedOnboarding(true)
             _uiState.value = _uiState.value.copy(isSaving = false, isComplete = true)

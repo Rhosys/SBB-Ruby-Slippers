@@ -12,7 +12,7 @@ import androidx.compose.ui.window.DialogProperties
 // Every pop-up in the app goes through this instead of Material3's AlertDialog directly,
 // so they're all sized the same way: 90% of the available width, and capped (not forced —
 // short dialogs still wrap their content) at 90% of the available height. The platform
-// default width Compose otherwise applies is well under that, hence usePlatformDefaultWidth
+// default width the UI library (Compose) otherwise applies is well under that, hence usePlatformDefaultWidth
 // = false.
 @Composable
 fun AppAlertDialog(

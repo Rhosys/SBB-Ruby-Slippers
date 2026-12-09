@@ -1,10 +1,10 @@
 package ch.rhosys.sbb.data.remote
 
-import ch.rhosys.sbb.data.remote.dto.ConnectionDto
-import ch.rhosys.sbb.data.remote.dto.JourneyEntryDto
-import ch.rhosys.sbb.data.remote.dto.LocationsResponseDto
-import ch.rhosys.sbb.data.remote.dto.SectionDto
-import ch.rhosys.sbb.data.remote.dto.StopDto
+import ch.rhosys.sbb.data.remote.json.ConnectionJson
+import ch.rhosys.sbb.data.remote.json.JourneyEntryJson
+import ch.rhosys.sbb.data.remote.json.LocationsResponseJson
+import ch.rhosys.sbb.data.remote.json.SectionJson
+import ch.rhosys.sbb.data.remote.json.StopJson
 import ch.rhosys.sbb.domain.TransportRepository
 import ch.rhosys.sbb.domain.model.Connection
 import ch.rhosys.sbb.domain.model.Departure
@@ -52,10 +52,10 @@ class ApiTransportRepository @Inject constructor(
     override suspend fun getStationboard(station: String): List<Departure> =
         api.getStationboard(station).stationboard.map { it.toDomain() }
 
-    override suspend fun getLocations(query: String): LocationsResponseDto =
+    override suspend fun getLocations(query: String): LocationsResponseJson =
         api.getLocations(query)
 
-    override suspend fun getLocationsByCoordinate(lat: Double, lng: Double): LocationsResponseDto =
+    override suspend fun getLocationsByCoordinate(lat: Double, lng: Double): LocationsResponseJson =
         api.getLocationsByCoordinate(longitude = lng, latitude = lat)
 
     private suspend fun resolveEndpoint(endpoint: SearchEndpoint): String = when (endpoint) {
@@ -69,7 +69,7 @@ class ApiTransportRepository @Inject constructor(
         }
     }
 
-    private fun JourneyEntryDto.toDomain(): Departure = Departure(
+    private fun JourneyEntryJson.toDomain(): Departure = Departure(
         lineName = lineDisplayName(category, number, name),
         lineCategory = category ?: "",
         direction = to ?: "",
@@ -86,7 +86,7 @@ class ApiTransportRepository @Inject constructor(
 // the destination, comes back as a leading/trailing walk section and is carried in
 // walkToFirstStop/walkFromLastStop instead, so it's displayed separately from the trip
 // times rather than silently moving them.
-internal fun ConnectionDto.toDomainConnection(): Connection {
+internal fun ConnectionJson.toDomainConnection(): Connection {
     val allLegs = sections.map { it.toDomain() }
     val firstTransit = allLegs.indexOfFirst { it is Leg.Transit }
     val lastTransit = allLegs.indexOfLast { it is Leg.Transit }
@@ -121,7 +121,7 @@ internal fun lineDisplayName(category: String?, number: String?, name: String?):
     return if (cat != null) "$cat $line" else line
 }
 
-private fun StopDto.toDomainDeparture(): Stop = Stop(
+private fun StopJson.toDomainDeparture(): Stop = Stop(
     stationName = station?.name ?: "",
     stationId = station?.id,
     scheduledTime = departure?.toInstantOrNull(),
@@ -129,7 +129,7 @@ private fun StopDto.toDomainDeparture(): Stop = Stop(
     platform = platform,
 )
 
-private fun StopDto.toDomainArrival(): Stop = Stop(
+private fun StopJson.toDomainArrival(): Stop = Stop(
     stationName = station?.name ?: "",
     stationId = station?.id,
     scheduledTime = arrival?.toInstantOrNull(),
@@ -137,7 +137,7 @@ private fun StopDto.toDomainArrival(): Stop = Stop(
     platform = platform,
 )
 
-private fun SectionDto.toDomain(): Leg {
+private fun SectionJson.toDomain(): Leg {
     val jny = journey
     return if (jny != null) {
         Leg.Transit(

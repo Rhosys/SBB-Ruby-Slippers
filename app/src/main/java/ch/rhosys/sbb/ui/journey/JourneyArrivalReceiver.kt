@@ -7,7 +7,7 @@ import ch.rhosys.sbb.worker.JourneyClearWorker
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 
-class JourneyGeofenceReceiver : BroadcastReceiver() {
+class JourneyArrivalReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val event = GeofencingEvent.fromIntent(intent) ?: return
         if (event.hasError()) return

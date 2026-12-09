@@ -90,7 +90,7 @@ data class Connection(
     val optimisationDuration: Duration?
         get() = transitDuration?.let { walkToFirstStop + it + walkFromLastStop }
 
-    // What paretoOptimal ranks this connection by — see JourneyCriteria for the rule.
+    // What keepUnbeaten ranks this connection by — see JourneyCriteria for the rule.
     // Null when the times needed to compare it are missing.
     val criteria: JourneyCriteria?
         get() {

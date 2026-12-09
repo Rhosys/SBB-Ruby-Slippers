@@ -5,7 +5,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 // Reconstructed from the entity diffs at each version bump (exportSchema was
 // never turned on, so there are no schema JSON snapshots to generate these
-// from). Without these, Room's fallbackToDestructiveMigration() drops every
+// from). Without these, the database library's fallback (fallbackToDestructiveMigration) drops every
 // table — saved places included — on any version change.
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -22,7 +22,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
 
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        // isHome dropped, label + photoUri added — SQLite can't drop a column
+        // isHome dropped, label + photoLocation added — SQLite can't drop a column
         // in place, so rebuild the table.
         db.execSQL(
             """
@@ -33,7 +33,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
                 lng REAL NOT NULL,
                 sortOrder INTEGER NOT NULL DEFAULT 0,
                 label TEXT,
-                photoUri TEXT,
+                photoLocation TEXT,
                 createdAt INTEGER NOT NULL
             )
             """.trimIndent()

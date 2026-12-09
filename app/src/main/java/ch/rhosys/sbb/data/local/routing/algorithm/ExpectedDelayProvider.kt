@@ -8,10 +8,10 @@ import ch.rhosys.sbb.data.local.routing.gtfs.GtfsTrip
 // transfer's required slack. It also ends up on each leg as FoundLeg.Transit.expectedDelaySeconds
 // → Leg.Transit.expectedDelayMinutes, which the connection ranking (JourneyCriteria) uses.
 //
-// Only NONE exists today. Live delays are already fetched into GtfsRtStore, but looked up by the
+// Only NONE exists today. Live delays are already fetched into LiveDelayStore, but looked up by the
 // feed's own trip_id / stop_id strings, which GtfsParser drops when it builds the compact
 // network (GtfsTrip.id and stop ids are dense ints). TODO: keep the source trip_id and
-// stop_id on the network and back this with GtfsRtStore.delaySecondsForStop — falling back
+// stop_id on the network and back this with LiveDelayStore.delaySecondsForStop — falling back
 // to a historical per-line delay model when no live update exists for the trip.
 fun interface ExpectedDelayProvider {
     fun arrivalDelaySeconds(routeIdx: Int, trip: GtfsTrip, stopPos: Int): Int

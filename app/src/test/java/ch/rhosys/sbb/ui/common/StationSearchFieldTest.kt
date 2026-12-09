@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 // Tapping a station field opens the near-full-screen search popup instead of editing
-// in place; every way of choosing closes it again. Robolectric, like the other UI tests.
+// in place; every way of choosing closes it again. Runs on a stand-in Android system (Robolectric), like the other UI tests.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], application = android.app.Application::class)
 class StationSearchFieldTest {

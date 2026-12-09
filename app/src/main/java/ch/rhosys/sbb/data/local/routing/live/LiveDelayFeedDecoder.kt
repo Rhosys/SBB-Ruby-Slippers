@@ -1,17 +1,18 @@
-package ch.rhosys.sbb.data.local.routing.rt
+package ch.rhosys.sbb.data.local.routing.live
 
 // Minimal hand-written reader for the live-delay feed (GTFS-RT), which comes in Google's
 // binary format (protobuf).
 // Only the fields needed for TripUpdates and Alerts are parsed; all others are skipped.
-// Wire types: 0=varint, 1=64-bit, 2=length-delimited, 5=32-bit.
+// Each field is tagged with how it's stored (protobuf "wire type"): 0 = variable-length
+// whole number ("varint"), 1 = 8 bytes, 2 = length then bytes, 5 = 4 bytes.
 // Signed int32 fields (e.g. StopTimeEvent.delay) use zigzag encoding: (n ushr 1) xor -(n and 1).
 
-class GtfsRtDecoder {
+class LiveDelayFeedDecoder {
 
-    fun decode(bytes: ByteArray): Pair<List<RtTripUpdate>, List<RtAlert>> {
-        val reader = ProtoReader(bytes)
-        val tripUpdates = mutableListOf<RtTripUpdate>()
-        val alerts = mutableListOf<RtAlert>()
+    fun decode(bytes: ByteArray): Pair<List<LiveTripUpdate>, List<LiveAlert>> {
+        val reader = BinaryFeedReader(bytes)
+        val tripUpdates = mutableListOf<LiveTripUpdate>()
+        val alerts = mutableListOf<LiveAlert>()
         while (!reader.exhausted()) {
             val (field, wire) = reader.readTag()
             when (field) {
@@ -28,13 +29,13 @@ class GtfsRtDecoder {
 
     private fun parseFeedEntity(
         bytes: ByteArray,
-        tripUpdates: MutableList<RtTripUpdate>,
-        alerts: MutableList<RtAlert>,
+        tripUpdates: MutableList<LiveTripUpdate>,
+        alerts: MutableList<LiveAlert>,
     ) {
-        val r = ProtoReader(bytes)
+        val r = BinaryFeedReader(bytes)
         var id = ""
-        var tripUpdate: RtTripUpdate? = null
-        var alert: RtAlert? = null
+        var tripUpdate: LiveTripUpdate? = null
+        var alert: LiveAlert? = null
         while (!r.exhausted()) {
             val (field, wire) = r.readTag()
             when (field) {
@@ -50,17 +51,17 @@ class GtfsRtDecoder {
         alert?.let { alerts.add(it) }
     }
 
-    private fun parseTripUpdate(bytes: ByteArray): RtTripUpdate {
-        val r = ProtoReader(bytes)
+    private fun parseTripUpdate(bytes: ByteArray): LiveTripUpdate {
+        val r = BinaryFeedReader(bytes)
         var tripId = ""
         var routeId = ""
         var startDate = ""
-        val stops = mutableListOf<RtStopDelay>()
+        val stops = mutableListOf<LiveStopDelay>()
         while (!r.exhausted()) {
             val (field, wire) = r.readTag()
             when (field) {
                 1 -> if (wire == 2) {   // TripDescriptor
-                    val td = ProtoReader(r.readBytes())
+                    val td = BinaryFeedReader(r.readBytes())
                     while (!td.exhausted()) {
                         val (tf, tw) = td.readTag()
                         when (tf) {
@@ -76,11 +77,11 @@ class GtfsRtDecoder {
                 else -> r.skip(wire)
             }
         }
-        return RtTripUpdate(tripId, routeId, startDate, stops)
+        return LiveTripUpdate(tripId, routeId, startDate, stops)
     }
 
-    private fun parseStopTimeUpdate(bytes: ByteArray): RtStopDelay {
-        val r = ProtoReader(bytes)
+    private fun parseStopTimeUpdate(bytes: ByteArray): LiveStopDelay {
+        val r = BinaryFeedReader(bytes)
         var stopSeq: Int? = null
         var stopId: String? = null
         var arrDelay: Int? = null
@@ -92,7 +93,7 @@ class GtfsRtDecoder {
             when (field) {
                 1 -> stopSeq = r.readVarint().toInt()
                 2 -> if (wire == 2) {   // arrival StopTimeEvent
-                    val e = ProtoReader(r.readBytes())
+                    val e = BinaryFeedReader(r.readBytes())
                     while (!e.exhausted()) {
                         val (ef, ew) = e.readTag()
                         when (ef) {
@@ -103,7 +104,7 @@ class GtfsRtDecoder {
                     }
                 } else r.skip(wire)
                 3 -> if (wire == 2) {   // departure StopTimeEvent
-                    val e = ProtoReader(r.readBytes())
+                    val e = BinaryFeedReader(r.readBytes())
                     while (!e.exhausted()) {
                         val (ef, ew) = e.readTag()
                         when (ef) {
@@ -117,11 +118,11 @@ class GtfsRtDecoder {
                 else -> r.skip(wire)
             }
         }
-        return RtStopDelay(stopId, stopSeq, arrDelay, depDelay, arrTime, depTime)
+        return LiveStopDelay(stopId, stopSeq, arrDelay, depDelay, arrTime, depTime)
     }
 
-    private fun parseAlert(entityId: String, bytes: ByteArray): RtAlert {
-        val r = ProtoReader(bytes)
+    private fun parseAlert(entityId: String, bytes: ByteArray): LiveAlert {
+        val r = BinaryFeedReader(bytes)
         val tripIds = mutableListOf<String>()
         val routeIds = mutableListOf<String>()
         val stopIds = mutableListOf<String>()
@@ -134,14 +135,14 @@ class GtfsRtDecoder {
             when (field) {
                 1 -> r.skip(wire)  // active_period
                 5 -> if (wire == 2) {   // informed_entity EntitySelector
-                    val sel = ProtoReader(r.readBytes())
+                    val sel = BinaryFeedReader(r.readBytes())
                     while (!sel.exhausted()) {
                         val (sf, sw) = sel.readTag()
                         when (sf) {
                             2 -> routeIds.add(sel.readString())
                             4 -> stopIds.add(sel.readString())
                             5 -> if (sw == 2) {   // nested TripDescriptor
-                                val td = ProtoReader(sel.readBytes())
+                                val td = BinaryFeedReader(sel.readBytes())
                                 while (!td.exhausted()) {
                                     val (tf, tw) = td.readTag()
                                     when (tf) {
@@ -163,16 +164,16 @@ class GtfsRtDecoder {
                 else -> r.skip(wire)
             }
         }
-        return RtAlert(entityId, header, description, tripIds, routeIds, stopIds, cause, effect)
+        return LiveAlert(entityId, header, description, tripIds, routeIds, stopIds, cause, effect)
     }
 
     private fun parseTranslatedString(bytes: ByteArray): String {
-        val r = ProtoReader(bytes)
+        val r = BinaryFeedReader(bytes)
         while (!r.exhausted()) {
             val (field, wire) = r.readTag()
             if (field == 1 && wire == 2) {
                 // Translation message — take the first one we encounter
-                val tr = ProtoReader(r.readBytes())
+                val tr = BinaryFeedReader(r.readBytes())
                 while (!tr.exhausted()) {
                     val (tf, tw) = tr.readTag()
                     if (tf == 1) return tr.readString() else tr.skip(tw)
@@ -182,11 +183,11 @@ class GtfsRtDecoder {
         return ""
     }
 
-    // Zigzag decode for signed int32 (protobuf sint32 encoding).
+    // Undo protobuf's "zigzag" trick for negative numbers (0, -1, 1, -2, … stored as 0, 1, 2, 3, …).
     private fun zigzag(n: Long): Int = ((n ushr 1) xor -(n and 1)).toInt()
 }
 
-internal class ProtoReader(private val buf: ByteArray) {
+internal class BinaryFeedReader(private val buf: ByteArray) {
     var pos = 0
 
     fun exhausted() = pos >= buf.size
@@ -223,7 +224,7 @@ internal class ProtoReader(private val buf: ByteArray) {
             1 -> pos += 8
             2 -> { val len = readVarint().toInt(); pos += len }
             5 -> pos += 4
-            // wire type 3/4 (groups) are deprecated in proto3 — ignore
+            // storage kinds 3/4 ("groups") are obsolete in current protobuf — ignore
         }
     }
 }

@@ -59,7 +59,7 @@ Runs on the existing `transport.opendata.ch` Retrofit layer. Everything that doe
 - App-open intent scorer (scoring API-routed candidates)
 - Trip lock-in + Journey Strip
 - Disruption notifications + Switch prompts — **best-effort on the delay data
-  `transport.opendata.ch` returns** (`StopDto.delay`); not full GTFS-RT
+  `transport.opendata.ch` returns** (`StopJson.delay`); not full GTFS-RT
 - Calendar integration (CalendarContract → saved routes)
 - Home-screen widget (Glance)
 - Settings
@@ -400,8 +400,8 @@ painless: **the UI must never see API DTOs.** It binds only to domain models tha
 neither the API nor RAPTOR own.
 
 Today the code leaks DTOs straight to the UI — `TransportRepository.getConnections`
-returns `ConnectionsResponseDto`, and `ConnectionSearchScreen` binds to
-`ConnectionDto` fields like `duration: String?` (`"00:45"`) and string times. Those
+returns `ConnectionsResponseJson`, and `ConnectionSearchScreen` binds to
+`ConnectionJson` fields like `duration: String?` (`"00:45"`) and string times. Those
 shapes exist only because that's what `transport.opendata.ch` returns. RAPTOR
 produces nothing like them.
 
@@ -422,7 +422,7 @@ domain/
 - Two interchangeable implementations behind the one interface:
 
 ```
-data/remote/ApiTransportRepository.kt   ← maps ConnectionDto → Connection   (v1)
+data/remote/ApiTransportRepository.kt   ← maps ConnectionJson → Connection   (v1)
 data/gtfs/GtfsTransportRepository.kt    ← maps RAPTOR output → Connection    (v2)
 ```
 

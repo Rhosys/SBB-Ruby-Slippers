@@ -104,15 +104,15 @@ fun HomeEditScreen(
     var boxWindowOrigin by remember { mutableStateOf(Offset.Zero) }
 
     // The photo picker's own grant is enough to read the image once here — the
-    // ViewModel immediately copies the bytes into app storage (PlacePhotoStore) so
+    // The screen's logic immediately copies the bytes into app storage (PlacePhotoStore) so
     // there's no need to keep long-term permission on the picker's temporary link.
     val photoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
-    ) { uri -> if (uri != null) viewModel.onPhotoSelected(uri) }
+    ) { pickedPhoto -> if (pickedPhoto != null) viewModel.onPhotoSelected(pickedPhoto) }
 
     val editPhotoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
-    ) { uri -> if (uri != null) viewModel.onEditPhotoSelected(uri) }
+    ) { pickedPhoto -> if (pickedPhoto != null) viewModel.onEditPhotoSelected(pickedPhoto) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -322,7 +322,7 @@ fun HomeEditScreen(
         AddPlaceDialog(
             query = state.addQuery,
             label = state.addLabel,
-            photoUri = state.addPhotoUri,
+            photoLocation = state.addPhotoLocation,
             suggestions = state.addSuggestions,
             isSearching = state.isAddSuggesting,
             error = state.addError,
@@ -346,7 +346,7 @@ fun HomeEditScreen(
         EditPlaceDialog(
             placeName = editingPlace.name,
             label = state.editLabel,
-            photoUri = state.editPhotoUri,
+            photoLocation = state.editPhotoLocation,
             onLabelChange = viewModel::onEditLabelChanged,
             onPickPhoto = {
                 editPhotoPickerLauncher.launch(
@@ -414,9 +414,9 @@ private fun PlaceGridTile(
             },
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (place.photoUri != null) {
+                if (place.photoLocation != null) {
                     AsyncImage(
-                        model = place.photoUri,
+                        model = place.photoLocation,
                         contentDescription = null,
                         modifier = Modifier
                             .size(24.dp)
@@ -474,7 +474,7 @@ private fun PlaceGridTile(
 private fun AddPlaceDialog(
     query: String,
     label: String,
-    photoUri: String?,
+    photoLocation: String?,
     suggestions: List<SuggestionItem>,
     isSearching: Boolean,
     error: String?,
@@ -535,13 +535,13 @@ private fun AddPlaceDialog(
 
                 Spacer(Modifier.height(8.dp))
 
-                if (photoUri != null) {
+                if (photoLocation != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AsyncImage(
-                            model = photoUri,
+                            model = photoLocation,
                             contentDescription = null,
                             modifier = Modifier
                                 .size(48.dp)
@@ -568,7 +568,7 @@ private fun AddPlaceDialog(
 private fun EditPlaceDialog(
     placeName: String,
     label: String,
-    photoUri: String?,
+    photoLocation: String?,
     onLabelChange: (String) -> Unit,
     onPickPhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
@@ -592,13 +592,13 @@ private fun EditPlaceDialog(
 
                 Spacer(Modifier.height(8.dp))
 
-                if (photoUri != null) {
+                if (photoLocation != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AsyncImage(
-                            model = photoUri,
+                            model = photoLocation,
                             contentDescription = null,
                             modifier = Modifier
                                 .size(48.dp)

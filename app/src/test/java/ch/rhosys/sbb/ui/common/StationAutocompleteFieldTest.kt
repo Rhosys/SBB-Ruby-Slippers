@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 // interaction fixed in this change: tapping it must reveal an editable field, and
 // tapping away without typing must restore the badge/value rather than clearing it.
 //
-// Runs as a JVM unit test via Robolectric rather than an instrumented androidTest, so
+// Runs as an ordinary unit test on a stand-in Android system (Robolectric) rather than on an emulator, so
 // it executes in the existing "Unit Tests" CI job without needing an emulator. Pinned
 // below API 31 so SbbRubySlippersTheme takes its static (non-dynamic) color branch.
 @RunWith(RobolectricTestRunner::class)

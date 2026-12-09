@@ -12,7 +12,7 @@ import ch.rhosys.sbb.notification.JourneyNotificationService
 import ch.rhosys.sbb.ui.widget.JourneyWidgetSyncer
 import ch.rhosys.sbb.wear.PhoneWearDataPusher
 import ch.rhosys.sbb.worker.GtfsImportWorker
-import ch.rhosys.sbb.worker.GtfsRtRefreshWorker
+import ch.rhosys.sbb.worker.LiveDelayRefreshWorker
 import ch.rhosys.sbb.worker.RouteNotificationScheduler
 import ch.rhosys.sbb.worker.RouteNotificationWorker
 import com.posthog.PostHog
@@ -54,7 +54,7 @@ class SbbRubySlippersApp : Application(), Configuration.Provider {
         // a no-op if permission isn't granted yet; retried once it is (see HomeScreen).
         locationProvider.start()
         GtfsImportWorker.schedule(this)
-        GtfsRtRefreshWorker.schedule(this)
+        LiveDelayRefreshWorker.schedule(this)
         createNotificationChannel()
         applicationScope.launch {
             notificationScheduler.schedule(routeRepository.getRecurringRoutes().first())

@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.data.local.db.dao
+package ch.rhosys.sbb.data.local.db.queries
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -9,7 +9,7 @@ import ch.rhosys.sbb.data.local.db.entity.SavedRouteEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface SavedRouteDao {
+interface SavedRouteQueries {
     @Query("SELECT * FROM saved_routes ORDER BY CASE WHEN scheduledAtMillis IS NULL THEN 1 ELSE 0 END, scheduledAtMillis ASC, createdAtMillis DESC")
     fun getAllSavedRoutes(): Flow<List<SavedRouteEntity>>
 
