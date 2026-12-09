@@ -105,7 +105,7 @@ fun HomeEditScreen(
 
     // The photo picker's own grant is enough to read the image once here — the
     // ViewModel immediately copies the bytes into app storage (PlacePhotoStore) so
-    // there's no need to retain a persistable permission on the picker's Uri.
+    // there's no need to keep long-term permission on the picker's temporary link.
     val photoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri -> if (uri != null) viewModel.onPhotoSelected(uri) }

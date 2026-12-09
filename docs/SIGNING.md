@@ -3,6 +3,15 @@
 The signing keystore lives in `deployment/android-upload-signing.json`.
 Generated once with `generate-android-keystore --alias sbb` from the `_tools` repo — never needs regenerating unless the Play Store upload key is revoked.
 
+## Terms used here
+
+- **PKCS12** — a standard file format for storing a signing key and its certificate.
+- **KMS** — AWS's key service; encrypts/decrypts the signing key.
+- **OIDC** — a standard that lets the CI job prove who it is to AWS/Google without a stored password.
+- **IAM** — the cloud's permission system (who may do what).
+- **ARN** — an AWS resource's unique name.
+- **AAB** — Android App Bundle, the file uploaded to the Play Store.
+
 ## Generating the keystore
 
 ```bash

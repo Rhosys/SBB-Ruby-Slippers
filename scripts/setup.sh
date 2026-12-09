@@ -6,10 +6,10 @@
 #
 # What this does:
 #   1. Installs Java 17 (required for Android/Gradle builds)
-#   2. Downloads and installs Android SDK command-line tools (no Android Studio needed)
-#   3. Installs required Android SDK components via sdkmanager
+#   2. Downloads and installs the Android toolkit's (SDK) command-line tools (no Android Studio needed)
+#   3. Installs the required toolkit parts via sdkmanager
 #   4. Writes ANDROID_HOME and PATH to your shell profile
-#   5. Validates KVM for emulator hardware acceleration (Linux only)
+#   5. Checks hardware virtualisation (KVM) is available so the emulator runs fast (Linux only)
 #   6. Installs ktlint for Kotlin code formatting
 #
 # Prerequisites (the only things this script cannot install for you):
@@ -57,7 +57,7 @@ else
   success "Java 17 installed"
 fi
 
-# ─── 2. Android SDK command-line tools ────────────────────────────────────────
+# ─── 2. Android toolkit command-line tools ─────────────────────────────────────
 info "Setting up Android SDK at $ANDROID_HOME ..."
 mkdir -p "$ANDROID_HOME/cmdline-tools"
 
@@ -76,7 +76,7 @@ fi
 
 SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 
-# ─── 3. Accept licenses and install SDK components ────────────────────────────
+# ─── 3. Accept licenses and install toolkit parts ─────────────────────────────
 info "Accepting Android SDK licenses..."
 yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
 
@@ -96,7 +96,7 @@ info "Configuring environment variables..."
 MARKER="# BEGIN sbb android sdk"
 EXPORT_BLOCK="$MARKER
 export ANDROID_HOME=\"$ANDROID_HOME\"
-# ANDROID_AVD_HOME: the AVD manager respects XDG_CONFIG_HOME but the emulator binary does not
+# ANDROID_AVD_HOME: the emulated-phone manager respects XDG_CONFIG_HOME but the emulator binary does not
 export ANDROID_AVD_HOME=\"\${XDG_CONFIG_HOME:-\$HOME}/.android/avd\"
 export PATH=\"\$PATH:\$ANDROID_HOME/cmdline-tools/latest/bin:\$ANDROID_HOME/platform-tools:\$ANDROID_HOME/emulator\"
 # END sbb android sdk"
@@ -122,7 +122,7 @@ export ANDROID_HOME="$ANDROID_HOME"
 export ANDROID_AVD_HOME="${XDG_CONFIG_HOME:-$HOME}/.android/avd"
 export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
 
-# ─── 5. KVM validation (Linux emulator hardware acceleration) ─────────────────
+# ─── 5. Hardware virtualisation (KVM) check (Linux emulator speed) ─────────────────
 if [[ "$OSTYPE" == "linux-gnu"* ]]; then
   info "Validating KVM for Android emulator hardware acceleration..."
 
@@ -135,7 +135,7 @@ if [[ "$OSTYPE" == "linux-gnu"* ]]; then
   else
     success "CPU supports hardware virtualisation (VT-x/AMD-V)"
 
-    # Step 2: load the KVM kernel module if not already loaded
+    # Step 2: load the virtualisation (KVM) kernel module if not already loaded
     if ! lsmod | grep -q '^kvm '; then
       info "Loading KVM kernel module..."
       if grep -q 'vmx' /proc/cpuinfo; then

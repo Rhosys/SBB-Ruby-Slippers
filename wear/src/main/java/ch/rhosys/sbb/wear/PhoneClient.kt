@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 
 class PhoneUnreachableException : Exception("Phone not connected")
 
-// Talks to the phone app over the Wearable Data Layer.
+// Talks to the phone app over Wear OS's phone↔watch sync (Wearable Data Layer).
 class PhoneClient(context: Context) {
     private val appContext = context.applicationContext
 

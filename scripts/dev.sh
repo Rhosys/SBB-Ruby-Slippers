@@ -3,14 +3,14 @@
 # dev.sh — Single command for all local development.
 #
 # Run via:  npm run start            (debug variant)
-#           npm run start:release    (minified release variant — catches R8 crashes)
+#           npm run start:release    (shrunk release build — catches crashes from code the shrinker (R8) removed)
 #
-# Runs setup if the Android SDK is not present, creates the AVD if it doesn't
+# Runs setup if the Android toolkit (SDK) is not present, creates the emulated phone (AVD) if it doesn't
 # exist (~1.5GB download on first run), starts the emulator if not already
 # running, then does an incremental Gradle build + install + launch.
 # Fast on repeated runs when nothing changed.
 #
-# The release path installs the R8-minified, ProGuard-processed APK signed with
+# The release path installs the shrunk release install file (APK) signed with
 # the shared debug key (see app/build.gradle.kts). It is the local mirror of the
 # instrumented release tests (testBuildType = "release") and surfaces stripping /
 # keep-rule crashes that never appear in the debug build.
@@ -50,7 +50,7 @@ GRADLEW="$(dirname "$0")/../gradlew"
 
 echo "→ Variant: $VARIANT  (install task: $INSTALL_TASK, package: $APP_ID)"
 
-# ── Run setup if Android SDK is not installed ──────────────────────────────────
+# ── Run setup if the Android toolkit is not installed ──────────────────────────
 if [ ! -f "$SDKMANAGER" ]; then
   echo "→ Android SDK not found — running setup (first time only)..."
   bash "$(dirname "$0")/setup.sh"
@@ -59,7 +59,7 @@ if [ ! -f "$SDKMANAGER" ]; then
   export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
 fi
 
-# ── Create AVD if missing ──────────────────────────────────────────────────────
+# ── Create the emulated phone if missing ───────────────────────────────────────
 if ! "$AVDMANAGER" list avd 2>/dev/null | grep -q "Name: $AVD_NAME"; then
   echo "→ AVD '$AVD_NAME' not found — creating it (downloads ~1.5GB on first run)..."
   yes 2>/dev/null | "$SDKMANAGER" "$SYSTEM_IMAGE" || true
@@ -112,7 +112,7 @@ echo "  Emulator ready."
 
 # ── Build + install ────────────────────────────────────────────────────────────
 # Gradle's incremental build means this only does real work when something
-# changed. installRelease runs R8/ProGuard, so it is slower than installDebug.
+# changed. installRelease also runs the shrinker, so it is slower than installDebug.
 echo "→ Building and installing ($INSTALL_TASK)..."
 "$GRADLEW" ":app:$INSTALL_TASK"
 
@@ -124,5 +124,5 @@ echo "✅ $VARIANT build installed and launched on '$AVD_NAME'."
 echo "   Streaming logs (Ctrl-C to stop) — crashes will appear here:"
 echo ""
 # Surface crashes immediately. AndroidRuntime = uncaught exceptions (the typical
-# R8/keep-rule failure mode); the app's own tag follows its logging.
+# the shrinker removing code that was still needed); the app's own tag follows its logging.
 exec "$ADB" logcat -v color AndroidRuntime:E "$APP_ID":V "*:S"

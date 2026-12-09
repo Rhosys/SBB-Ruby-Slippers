@@ -26,7 +26,7 @@ fun rectOverlapsAnyPlace(
 }
 
 /**
- * First open slot for a widthxheight tile, scanning left-to-right then top-to-bottom,
+ * First free position for a width×height tile, scanning left-to-right then top-to-bottom,
  * bounded to [columns] columns and [maxRows] rows. Falls back to (0, 0) if nothing
  * fits, which callers can only reach if [places] already covers every row up to
  * [maxRows] — not possible in practice given how few places a user saves.

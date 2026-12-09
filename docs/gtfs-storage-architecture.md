@@ -2,6 +2,20 @@
 
 Decision record. Built on the query evidence in [`gtfs-queries.md`](./gtfs-queries.md).
 
+## Terms used here
+
+- **GTFS** — the standard file format public-transport operators publish timetables in (stops, trips, times). "The feed" = the downloaded timetable.
+- **GTFS-RT** — the live add-on to GTFS: delays, cancellations and alerts, refreshed every ~30 s. Shortened to RT.
+- **protobuf** — Google's compact binary data format; GTFS-RT comes in it.
+- **RAPTOR** — the standard algorithm for finding journeys in a timetable. It works in rounds: round 1 = no changes, round 2 = one change, and so on.
+- **CSR** — Compressed Sparse Row: one long list of values plus a list of where each group starts in it. Compact and fast to scan.
+- **mmap** — memory-mapping: the OS treats a file as if it were memory and loads only the parts actually read.
+- **CDN** — a content delivery network: servers worldwide that hand out the same file fast.
+- **FTS** — full-text search, a database feature for fast word search.
+- **Room** — Android's on-device database library (SQLite underneath).
+- **WorkManager** — Android's scheduler for background jobs that must run even if the app is closed.
+- **Query IDs** — R1, M2, J3, … are the query names this catalogue defines below.
+
 The query catalogue asked: *what does the app need to read, and what does that
 imply about data structure?* This document answers the follow-on: *given those
 queries, what storage and what algorithm do we actually build?*

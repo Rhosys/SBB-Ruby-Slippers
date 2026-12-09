@@ -21,7 +21,7 @@ import javax.inject.Singleton
 
 /**
  * Tracks the device's location continuously for the lifetime of the app
- * process, exposing it as a [StateFlow] so any screen can react to updates.
+ * process, as a live-updating value ([StateFlow]) so any screen sees each new fix.
  *
  * [currentLocation] is only ever advanced on a successful fix — it is never
  * reset to null, so a transient GPS/permission failure leaves the last known
@@ -75,7 +75,7 @@ class LocationProvider @Inject constructor(
         }
     }
 
-    /** Cached value if we have one; otherwise a one-off suspend fetch. Never throws. */
+    /** Cached value if we have one; otherwise waits for a single new fix. Never throws. */
     suspend fun getLocationOrNull(): Pair<Double, Double>? {
         _currentLocation.value?.let { return it }
         val hasPermission = ContextCompat.checkSelfPermission(

@@ -6,7 +6,7 @@ import java.time.Instant
 
 /**
  * [current] plus whatever in [found] isn't already shown, sorted by departure. Rows are
- * keyed by [Connection.stableKey], so connections added above the visible ones don't move
+ * identified by [Connection.stableKey], so connections added above the visible ones don't move
  * what's on screen. Anything another connection beats on every criterion is dropped —
  * see JourneyCriteria for the rule — including a shown one a new page turns out to beat.
  */

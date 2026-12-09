@@ -2,6 +2,37 @@
 
 ## Infrastructure Todos (require out-of-repo work)
 
+## Terms used here
+
+- **GTFS** — the standard file format public-transport operators publish timetables in (stops, trips, times). "The feed" = the downloaded timetable.
+- **GTFS-RT** — the live add-on to GTFS: delays, cancellations and alerts, refreshed every ~30 s. Shortened to RT.
+- **protobuf** — Google's compact binary data format; GTFS-RT comes in it.
+- **RAPTOR** — the standard algorithm for finding journeys in a timetable. It works in rounds: round 1 = no changes, round 2 = one change, and so on.
+- **OJP** — Open Journey Planner, the Swiss journey-planner API. Only its fares endpoint matters to us.
+- **SIRI** — another European live-transport-data format (PT/ET/SX are its sub-feeds); not used.
+- **B2P** — SBB's ticket-selling API for partners.
+- **CKAN** — an open-data catalogue tool; not used.
+- **WGS84** — the standard GPS coordinate system (latitude/longitude).
+- **OIDC** — a standard that lets the CI job prove who it is to AWS/Google without a stored password.
+- **WIF** — Workload Identity Federation: Google Cloud's way of trusting the CI job via OIDC.
+- **GCP** — Google Cloud.
+- **SA** — service account, a non-human cloud identity.
+- **CEL** — Google Cloud's language for conditions in permission rules.
+- **KMS** — AWS's key service; encrypts/decrypts the signing key.
+- **PKCS12** — a standard file format for storing a signing key and its certificate.
+- **SDK** — here, the Android toolkit: compiler, emulator and system images.
+- **AAB** — Android App Bundle, the file uploaded to the Play Store.
+- **APK** — the file that installs an app directly on a phone.
+- **R8** — the tool that shrinks the release build by removing unused code; it can wrongly remove code that is used.
+- **Hilt** — the library that wires the app's parts together (gives each part the objects it needs).
+- **Retrofit** — the library that makes the HTTP calls to the API.
+- **DataStore** — Android's library for storing small settings.
+- **WorkManager** — Android's scheduler for background jobs that must run even if the app is closed.
+- **Glance** — Android's library for home-screen widgets.
+- **Flow** — a value that keeps updating over time, which screens subscribe to.
+- **DTO** — a data shape copied straight from the API's JSON.
+- **Swiss terms** — HB = Hauptbahnhof (main station); IC/IR = InterCity/InterRegio trains; S8 etc. = S-Bahn suburban lines; GA = the Swiss all-network travel pass; Fahrplanwechsel = the yearly timetable change in December.
+
 These cannot be completed from within this repository. They require access to
 `_rhosys-apps-infra`, the `_tools` repo, AWS, GCP Console, and Google Play Console.
 

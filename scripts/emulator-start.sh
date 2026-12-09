@@ -25,7 +25,7 @@ if [ ! -f "$EMULATOR" ]; then
   exit 1
 fi
 
-# Check if AVD exists
+# Check if the emulated phone exists
 if ! "${AVDMANAGER}" list avd 2>/dev/null | grep -q "Name: ${AVD_NAME}"; then
   echo "❌ AVD '${AVD_NAME}' does not exist. Run: scripts/emulator-create.sh"
   exit 1

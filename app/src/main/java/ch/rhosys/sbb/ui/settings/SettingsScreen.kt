@@ -47,8 +47,9 @@ import java.time.Instant
 import kotlin.math.roundToInt
 
 // Free API-token signup/management portal for opentransportdata.swiss (see todo.md, Todo 5).
-// The portal lists many unrelated products (OJP, SIRI, road traffic, ...) — subscribe to the
-// "GTFS-RT" API specifically; that's the one GtfsRtRefreshWorker authenticates against.
+// The portal lists many unrelated products (journey planner, other live-data formats, road
+// traffic, ...) — subscribe to the "GTFS-RT" (live delays) API specifically; that's the one
+// the live-delay background job signs in to.
 private const val RT_TOKEN_SIGNUP_URL = "https://api-manager.opentransportdata.swiss/"
 
 // 0.5-5.0 km/h in 0.1 increments; 0.5-10.0 km/h in 0.1 increments. `steps` counts the

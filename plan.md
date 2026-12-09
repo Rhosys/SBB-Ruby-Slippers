@@ -3,6 +3,33 @@
 > Status: **scoped** — v1/v2 split defined, core product + engine decisions resolved.
 > This is a living document; update it as implementation decisions are made.
 
+## Terms used here
+
+- **GTFS** — the standard file format public-transport operators publish timetables in (stops, trips, times). "The feed" = the downloaded timetable.
+- **GTFS-RT** — the live add-on to GTFS: delays, cancellations and alerts, refreshed every ~30 s. Shortened to RT.
+- **protobuf** — Google's compact binary data format; GTFS-RT comes in it.
+- **RAPTOR** — the standard algorithm for finding journeys in a timetable. It works in rounds: round 1 = no changes, round 2 = one change, and so on.
+- **Pareto** — keep every option nothing else beats on *all* criteria at once (e.g. a slower journey with fewer changes stays).
+- **CDN** — a content delivery network: servers worldwide that hand out the same file fast.
+- **OJP** — Open Journey Planner, the Swiss journey-planner API. Only its fares endpoint matters to us.
+- **OSM** — OpenStreetMap.
+- **TTL** — how long a cached copy is trusted before refetching.
+- **RRULE** — the calendar format for repeating events ("every weekday").
+- **Room** — Android's on-device database library (SQLite underneath).
+- **DataStore** — Android's library for storing small settings.
+- **WorkManager** — Android's scheduler for background jobs that must run even if the app is closed.
+- **Hilt** — the library that wires the app's parts together (gives each part the objects it needs).
+- **Retrofit** — the library that makes the HTTP calls to the API.
+- **Compose** — Jetpack Compose, Android's library for drawing the UI.
+- **Glance** — Android's library for home-screen widgets.
+- **ViewModel** — the object that holds one screen's state and logic, surviving screen rotation.
+- **DTO** — a data shape copied straight from the API's JSON.
+- **upsert** — insert, or update if it already exists.
+- **debounce** — wait until the user pauses typing before acting.
+- **APK** — the file that installs an app directly on a phone.
+- **AVD** — an emulated Android phone.
+- **Swiss terms** — HB = Hauptbahnhof (main station); IC/IR = InterCity/InterRegio trains; S8 etc. = S-Bahn suburban lines; GA = the Swiss all-network travel pass; Fahrplanwechsel = the yearly timetable change in December.
+
 ---
 
 ## THE WEDGE

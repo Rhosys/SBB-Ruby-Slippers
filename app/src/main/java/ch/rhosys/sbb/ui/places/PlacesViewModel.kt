@@ -191,8 +191,8 @@ class HomeEditViewModel @Inject constructor(
         )
     }
 
-    // Local GTFS cache (instant, offline) and the live API (debounced) run in parallel;
-    // each merges its results into whatever's already showing, deduplicated by an
+    // The downloaded timetable (instant, offline) and the live API (asked once typing pauses)
+    // run in parallel; each merges its results into whatever's already showing, duplicates removed by an
     // ASCII-only lowercase key so accented station names never collapse together.
     fun onQueryChanged(query: String) {
         _uiState.value = _uiState.value.copy(

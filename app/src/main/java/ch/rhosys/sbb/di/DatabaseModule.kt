@@ -34,9 +34,9 @@ object DatabaseModule {
             // upgrade migration should fail loudly, never silently delete user data.
             .fallbackToDestructiveMigrationOnDowngrade()
             // Android Auto Backup snapshots this .db file as a plain file copy, with no
-            // hook to checkpoint first. Room's default WAL mode can leave recent writes
-            // sitting in a separate -wal file that a file-copy backup would miss entirely,
-            // so force the classic single-file journal instead.
+            // way to flush pending writes first. By default the database keeps recent writes
+            // in a separate side file (-wal) that a file-copy backup would miss entirely,
+            // so write straight into the one file instead.
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .build()
 

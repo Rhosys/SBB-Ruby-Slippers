@@ -105,8 +105,8 @@ class HomeViewModel @Inject constructor(
 
     // The bottom quick-search field always means "current location → this place",
     // so typing here only ever updates the "To" display and its own suggestions.
-    // Local GTFS cache (instant, offline) and the live API (debounced) run in parallel;
-    // each merges its results into whatever's already showing, deduplicated by an
+    // The downloaded timetable (instant, offline) and the live API (asked once typing pauses)
+    // run in parallel; each merges its results into whatever's already showing, duplicates removed by an
     // ASCII-only lowercase key so accented station names never collapse together.
     fun onQuickSearchTextChanged(value: String) {
         _uiState.value = _uiState.value.copy(quickSearchText = value, quickSearchSuggestions = emptyList())

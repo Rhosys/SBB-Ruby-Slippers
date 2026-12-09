@@ -13,7 +13,7 @@ import javax.inject.Inject
 /**
  * Copies a place photo picked via the system photo picker into app-private storage.
  *
- * The picker only hands back a transient content:// Uri scoped to this device — it
+ * The picker only hands back a temporary link (a content:// address) valid on this device — it
  * isn't a file under the app's own data directory, so Android Auto Backup can't
  * capture it, and it stops resolving after a restore to a new device anyway. Copying
  * the bytes into filesDir makes the photo an ordinary app file that backs up and

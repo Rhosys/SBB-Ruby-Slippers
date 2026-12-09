@@ -63,7 +63,7 @@ class JourneyAutoClearManager @Inject constructor(
 
     @SuppressLint("MissingPermission")
     private fun registerDestinationGeofence(lat: Double, lng: Double) {
-        // Android 10+ requires ACCESS_BACKGROUND_LOCATION for geofences to fire when the
+        // Android 10+ requires ACCESS_BACKGROUND_LOCATION for area alerts (geofences) to fire when the
         // app is not in the foreground. This permission can only be granted via system
         // Settings on API 30+ — no popup is possible. Skip registration if not granted;
         // the arrival-time and missed-boarding workers still provide coverage.

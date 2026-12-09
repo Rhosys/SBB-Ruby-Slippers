@@ -1,6 +1,7 @@
 package ch.rhosys.sbb.data.local.routing.rt
 
-// Minimal hand-rolled protobuf decoder for the GTFS-RT FeedMessage.
+// Minimal hand-written reader for the live-delay feed (GTFS-RT), which comes in Google's
+// binary format (protobuf).
 // Only the fields needed for TripUpdates and Alerts are parsed; all others are skipped.
 // Wire types: 0=varint, 1=64-bit, 2=length-delimited, 5=32-bit.
 // Signed int32 fields (e.g. StopTimeEvent.delay) use zigzag encoding: (n ushr 1) xor -(n and 1).

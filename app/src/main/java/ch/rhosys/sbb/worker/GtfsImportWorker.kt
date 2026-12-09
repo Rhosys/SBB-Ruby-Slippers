@@ -166,9 +166,9 @@ class GtfsImportWorker @AssistedInject constructor(
             scheduleImmediateIfStale(context)
         }
 
-        // On startup: if we are 0–3 days after a Fahrplanwechsel and the stored data
-        // pre-dates that switch, enqueue an immediate check. The ETag is always sent —
-        // the server returns 304 if the feed hasn't changed yet, 200 with new data if it has.
+        // On startup: if we are 0–3 days after the yearly timetable change (Fahrplanwechsel)
+        // and the stored data pre-dates it, queue an immediate check. The download's version
+        // tag (ETag) is always sent — the server answers "not changed" (304) or sends the new data.
         fun scheduleImmediateIfStale(context: Context) {
             val today = LocalDate.now(SWISS_ZONE)
             val thisYearSwitch = fahrplanwechselDate(today.year)

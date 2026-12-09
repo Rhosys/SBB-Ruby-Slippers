@@ -134,7 +134,7 @@ class SettingsViewModel @Inject constructor(
     fun setRtToken(token: String) {
         viewModelScope.launch { prefs.setRtToken(token) }
 
-        // Debounced: validating on every keystroke would hammer the RT feed while typing.
+        // Checked only once typing pauses: checking on every keystroke would flood the live-delay feed.
         rtTriggerJob?.cancel()
         if (token.isNotBlank()) {
             rtTriggerJob = viewModelScope.launch {

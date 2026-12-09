@@ -21,7 +21,7 @@ import okhttp3.Request
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
-// GTFS-RT feed from opentransportdata.swiss — requires a free API token.
+// Live-delay feed (GTFS-RT) from opentransportdata.swiss — requires a free API token.
 // Enter the token in Settings → Real-time data. Worker skips silently if no token is configured.
 private const val RT_FEED_URL = "https://api.opentransportdata.swiss/gtfs-rt-datasets/resource/gtfs-rt.pb"
 

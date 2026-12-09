@@ -542,8 +542,8 @@ private fun SearchForm(
     }
 }
 
-// Sentinel indices for the two pinned "current location" tiles, sharing the same
-// tap/drag machinery as the saved-place tiles below (tileWindowBounds is keyed by
+// Special index values for the two pinned "current location" tiles, so they share the
+// tap/drag code with the saved-place tiles below (tileWindowBounds is looked up by
 // these same ints). NO_TILE marks "nothing under the pointer" — distinct from both,
 // since -1/-2 are now real tiles.
 private const val NO_TILE = Int.MIN_VALUE

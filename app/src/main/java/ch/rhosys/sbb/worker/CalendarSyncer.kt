@@ -19,7 +19,7 @@ sealed interface CalendarSyncResult {
 }
 
 /**
- * Reads device-calendar events with a location and upserts them as saved routes.
+ * Reads device-calendar events with a location and adds or updates them as saved routes.
  * Shared by [CalendarSyncWorker] (periodic, best-effort) and the Settings screen
  * (manual "Sync now" / enable-toggle immediate check, which needs a pass/fail result).
  */

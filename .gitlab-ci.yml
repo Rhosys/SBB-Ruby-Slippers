@@ -1,5 +1,5 @@
 # CI runs compile, lint, and unit tests on every push and MR.
-# release (manual, main only): builds signed AAB, smoke tests on emulator, deploys to Play Store.
+# release (manual, main only): builds the signed Play Store bundle (AAB, Android App Bundle), smoke tests on emulator, deploys to Play Store.
 #
 # workflow:rules prevents double-running when a branch has an open MR.
 #
@@ -51,7 +51,7 @@ lint:
     - ./gradlew lintDebug
 
 # ── Release (manual) ──────────────────────────────────────────────────────────
-# Single job: build signed AABs (phone + Wear OS) → smoke test on emulator → deploy to Play Store → notify.
+# Single job: build signed Play Store bundles (phone + Wear OS) → smoke test on emulator → deploy to Play Store → notify.
 
 release:
   extends: .gradle-job
@@ -80,13 +80,13 @@ release:
         export VERSION="1.0.${BUILD_NUMBER}"
       fi
 
-    # ── AWS credentials (KMS decrypt + SES notify) ────────────────────────────
+    # ── AWS credentials (decrypt the signing key with KMS + send the deploy email with SES) ─
     - echo "${GITLAB_OIDC_TOKEN}" > "${AWS_WEB_IDENTITY_TOKEN_FILE}"
     - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
     - unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install --install-dir "$HOME/.local/aws-cli" --bin-dir "$HOME/.local/bin"
     - export PATH="$HOME/.local/bin:$PATH"
 
-    # ── Build signed release AABs (phone + Wear OS) ───────────────────────────
+    # ── Build signed release bundles (phone + Wear OS) ───────────────────────────
     # The injected signing properties apply to every module, so the watch bundle is signed
     # with the same upload key — required, since both share the ch.rhosys.sbb package.
     - jq -r '.keystore' deployment/android-upload-signing.json | base64 --decode > app/android-upload-signing.keystore
@@ -182,7 +182,7 @@ sync-from-github:
         --form "variables[AUTO_DEPLOY]=true" \
         "https://${CI_SERVER_HOST}/api/v4/projects/${CI_PROJECT_ID}/trigger/pipeline"
 
-# ── Debug APK (manual, MRs only) ─────────────────────────────────────────────
+# ── Debug install file (APK) (manual, merge requests only) ──────────────────
 
 pr-debug-build:
   extends: .gradle-job

@@ -15,8 +15,9 @@ class GtfsNetworkStore @Inject constructor(dir: File) {
     fun hasData(): Boolean = binaryFile.exists()
 
     // False when the cache is missing or was written in an older binary format — the
-    // import worker then skips its ETag check so an unchanged feed is still re-imported
-    // instead of a 304 leaving an unreadable cache in place forever.
+    // import job then skips its "has the download changed?" check (ETag), so an unchanged
+    // download is still re-imported instead of "not changed" (HTTP 304) leaving an
+    // unreadable cache in place forever.
     fun hasCurrentFormat(): Boolean = binaryFile.exists() &&
         runCatching { binaryFile.inputStream().use { GtfsNetworkSerializer.isCurrentVersion(it) } }.getOrDefault(false)
 

@@ -69,8 +69,8 @@ class JourneysViewModel @Inject constructor(
     )
     val uiState: StateFlow<JourneysUiState> = _uiState
 
-    // One-shot navigation signal collected by the screen — resolving a saved/recurring
-    // route into a connection is async, so this fires only once that has succeeded.
+    // One-time "go to trip review" signal for the screen — turning a saved/recurring route
+    // into a connection takes a moment, so this fires only once that has succeeded.
     private val _navigateToTripReview = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val navigateToTripReview: SharedFlow<Unit> = _navigateToTripReview
 

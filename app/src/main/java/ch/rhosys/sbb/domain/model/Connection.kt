@@ -85,7 +85,7 @@ data class Connection(
             return Duration.between(dep, arr)
         }
 
-    // Used only for Pareto optimisation — never displayed.
+    // Used only to drop connections another one beats on every criterion — never displayed.
     // Display uses walkToFirstStop, transitDuration, and walkFromLastStop separately.
     val optimisationDuration: Duration?
         get() = transitDuration?.let { walkToFirstStop + it + walkFromLastStop }
