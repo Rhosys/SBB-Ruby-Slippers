@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MonetizationOn
@@ -164,16 +166,15 @@ fun ConnectionSearchScreen(
                 CircularProgressIndicator()
             }
 
-            state.error != null -> Text(
-                text = state.error!!,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            state.message != null -> SearchMessageCard(state.message!!)
 
-            state.connections.isEmpty() -> Text(
+            state.connections.isEmpty() && (state.fromText.isBlank() || state.toText.isBlank()) -> Text(
                 text = stringResource(R.string.search_empty),
                 style = MaterialTheme.typography.bodyMedium,
             )
+
+            // Both filled but not searched yet (typing debounce) — nothing to say.
+            state.connections.isEmpty() -> Unit
 
             else -> ConnectionList(
                 state = state,
@@ -253,6 +254,31 @@ fun ConnectionSearchScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun SearchMessageCard(message: SearchMessage) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        color = if (message.isError) colors.errorContainer else colors.surfaceVariant,
+        contentColor = if (message.isError) colors.onErrorContainer else colors.onSurfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                if (message.isError) Icons.Default.Warning else Icons.Default.Info,
+                contentDescription = null,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(message.title, style = MaterialTheme.typography.titleMedium)
+                message.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
     }
 }
 

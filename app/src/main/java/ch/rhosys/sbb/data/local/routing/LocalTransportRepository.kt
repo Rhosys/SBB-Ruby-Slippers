@@ -142,7 +142,13 @@ class LocalTransportRepository @Inject constructor(
         val destIds = resolveStopIds(to, data.parsed.network)
 
         if (originIds.isEmpty() || destIds.isEmpty()) {
-            emit(LocalRoutingState.NoResults("No stops found near ${if (originIds.isEmpty()) from.displayName() else to.displayName()}"))
+            val missing = if (originIds.isEmpty()) from else to
+            emit(
+                LocalRoutingState.NoResults(
+                    if (missing is SearchEndpoint.CurrentLocation) "No stops within walking distance of your location"
+                    else "No stop matches \"${missing.displayName()}\"",
+                ),
+            )
             return@flow
         }
 
