@@ -19,7 +19,7 @@ sealed interface CalendarSyncResult {
 }
 
 /**
- * Reads device-calendar events with a location and upserts them as saved routes.
+ * Reads device-calendar events with a location and adds or updates them as saved routes.
  * Shared by [CalendarSyncWorker] (periodic, best-effort) and the Settings screen
  * (manual "Sync now" / enable-toggle immediate check, which needs a pass/fail result).
  */
@@ -49,10 +49,11 @@ class CalendarSyncer @Inject constructor(
 
                 val resolved = locations.firstOrNull() ?: continue
                 val name = resolved.name ?: continue
-                val lat = resolved.coordinate?.y ?: continue
-                val lng = resolved.coordinate?.x ?: continue
+                // The API's x is latitude, y is longitude.
+                val lat = resolved.coordinate?.x ?: continue
+                val lng = resolved.coordinate?.y ?: continue
 
-                routeRepository.upsertCalendarRoute(
+                routeRepository.saveOrUpdateCalendarRoute(
                     calendarEventId = event.id,
                     destinationName = name,
                     destinationLat = lat,

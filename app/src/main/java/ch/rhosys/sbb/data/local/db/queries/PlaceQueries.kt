@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.data.local.db.dao
+package ch.rhosys.sbb.data.local.db.queries
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -9,7 +9,7 @@ import ch.rhosys.sbb.data.local.db.entity.PlaceEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface PlaceDao {
+interface PlaceQueries {
     @Query("SELECT * FROM places ORDER BY sortOrder ASC, createdAt ASC")
     fun getAllPlaces(): Flow<List<PlaceEntity>>
 

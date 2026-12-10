@@ -1,14 +1,14 @@
-package ch.rhosys.sbb.di
+package ch.rhosys.sbb.wiring
 
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import ch.rhosys.sbb.data.local.db.ALL_MIGRATIONS
 import ch.rhosys.sbb.data.local.db.AppDatabase
-import ch.rhosys.sbb.data.local.db.dao.PlaceDao
-import ch.rhosys.sbb.data.local.db.dao.RecurringRouteDao
-import ch.rhosys.sbb.data.local.db.dao.SavedRouteDao
-import ch.rhosys.sbb.data.local.db.dao.TripHistoryDao
+import ch.rhosys.sbb.data.local.db.queries.PlaceQueries
+import ch.rhosys.sbb.data.local.db.queries.RecurringRouteQueries
+import ch.rhosys.sbb.data.local.db.queries.SavedRouteQueries
+import ch.rhosys.sbb.data.local.db.queries.TripHistoryQueries
 import ch.rhosys.sbb.data.local.repository.RoomPlaceRepository
 import ch.rhosys.sbb.data.local.repository.RoomRouteRepository
 import ch.rhosys.sbb.domain.PlaceRepository
@@ -34,16 +34,16 @@ object DatabaseModule {
             // upgrade migration should fail loudly, never silently delete user data.
             .fallbackToDestructiveMigrationOnDowngrade()
             // Android Auto Backup snapshots this .db file as a plain file copy, with no
-            // hook to checkpoint first. Room's default WAL mode can leave recent writes
-            // sitting in a separate -wal file that a file-copy backup would miss entirely,
-            // so force the classic single-file journal instead.
+            // way to flush pending writes first. By default the database keeps recent writes
+            // in a separate side file (-wal) that a file-copy backup would miss entirely,
+            // so write straight into the one file instead.
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .build()
 
-    @Provides fun providePlaceDao(db: AppDatabase): PlaceDao = db.placeDao()
-    @Provides fun provideSavedRouteDao(db: AppDatabase): SavedRouteDao = db.savedRouteDao()
-    @Provides fun provideRecurringRouteDao(db: AppDatabase): RecurringRouteDao = db.recurringRouteDao()
-    @Provides fun provideTripHistoryDao(db: AppDatabase): TripHistoryDao = db.tripHistoryDao()
+    @Provides fun providePlaceQueries(db: AppDatabase): PlaceQueries = db.placeQueries()
+    @Provides fun provideSavedRouteQueries(db: AppDatabase): SavedRouteQueries = db.savedRouteQueries()
+    @Provides fun provideRecurringRouteQueries(db: AppDatabase): RecurringRouteQueries = db.recurringRouteQueries()
+    @Provides fun provideTripHistoryQueries(db: AppDatabase): TripHistoryQueries = db.tripHistoryQueries()
 }
 
 @Module

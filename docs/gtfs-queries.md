@@ -5,6 +5,19 @@ For each query: what is being asked, the exact scenario that triggers it,
 why it cannot be avoided, and what it forces us to understand about the
 shape of the underlying data.
 
+## Terms used here
+
+- **GTFS** — the standard file format public-transport operators publish timetables in (stops, trips, times). "The feed" = the downloaded timetable.
+- **GTFS-RT** — the live add-on to GTFS: delays, cancellations and alerts, refreshed every ~30 s. Shortened to RT.
+- **protobuf** — Google's compact binary data format; GTFS-RT comes in it.
+- **RAPTOR** — the standard algorithm for finding journeys in a timetable. It works in rounds: round 1 = no changes, round 2 = one change, and so on.
+- **CSR** — Compressed Sparse Row: one long list of values plus a list of where each group starts in it. Compact and fast to scan.
+- **CDN** — a content delivery network: servers worldwide that hand out the same file fast.
+- **WorkManager** — Android's scheduler for background jobs that must run even if the app is closed.
+- **DataStore** — Android's library for storing small settings.
+- **Swiss terms** — HB = Hauptbahnhof (main station); IC/IR = InterCity/InterRegio trains; S8 etc. = S-Bahn suburban lines; GA = the Swiss all-network travel pass; Fahrplanwechsel = the yearly timetable change in December.
+- **Query IDs** — R1, M2, J3, … are the query names this catalogue defines below.
+
 Storage and format decisions come after this catalogue is complete and understood.
 
 ---

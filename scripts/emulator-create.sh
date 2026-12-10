@@ -4,7 +4,7 @@
 #
 # Run via:  npm run emulator:create
 #
-# Requires setup.sh to have been run first (Android SDK must be installed).
+# Requires setup.sh to have been run first (the Android toolkit must be installed).
 # Downloads a ~1.5GB system image on first run.
 # =============================================================================
 set -euo pipefail
@@ -30,7 +30,7 @@ if [ ! -f "$SDKMANAGER" ]; then
   exit 1
 fi
 
-# Check if AVD already exists
+# Check if the emulated phone already exists
 if "${AVDMANAGER}" list avd 2>/dev/null | grep -q "Name: ${AVD_NAME}"; then
   warn "Emulator '${AVD_NAME}' already exists."
   echo "  To start it: npm run emulator:start"

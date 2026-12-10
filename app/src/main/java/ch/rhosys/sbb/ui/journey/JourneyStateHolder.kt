@@ -34,9 +34,9 @@ class JourneyStateHolder @Inject constructor(
     private val _missedBoardingPrompt = MutableStateFlow(false)
     val missedBoardingPrompt: StateFlow<Boolean> = _missedBoardingPrompt
 
-    // Records the trip in history and locks it in as the active journey. Runs on this
-    // holder's own singleton-scoped CoroutineScope (not a ViewModel's) so the work isn't
-    // cancelled when the caller navigates away and its own screen's ViewModel is cleared.
+    // Records the trip in history and locks it in as the active journey. Runs as a background
+    // task owned by this app-wide holder (not by a screen), so it isn't stopped when the
+    // user navigates away and that screen's state is thrown away.
     fun startJourney(connection: Connection, from: SearchEndpoint, to: SearchEndpoint) {
         lockIn(connection, from, to)
         scope.launch {
@@ -74,7 +74,7 @@ class JourneyStateHolder @Inject constructor(
             arrivalEpoch = arrivalEpoch,
         )
         // Lock-in can come from the watch while the phone app is in the background, where
-        // Android 12+ refuses to start a foreground service — the journey is still kept.
+        // Android 12+ refuses to start the always-visible journey notification — the journey is still kept.
         runCatching {
             ContextCompat.startForegroundService(context, Intent(context, JourneyNotificationService::class.java))
         }
@@ -96,7 +96,7 @@ class JourneyStateHolder @Inject constructor(
         context.stopService(Intent(context, JourneyNotificationService::class.java))
     }
 
-    // Explicit user-initiated cancellation, as opposed to arrival/geofence auto-clear:
+    // Explicit user-initiated cancellation, as opposed to auto-clear on arrival in the destination area:
     // also marks the trip_history row so it still shows (as cancelled) in Past.
     fun cancel() {
         val tripHistoryId = _activeJourney.value?.tripHistoryId

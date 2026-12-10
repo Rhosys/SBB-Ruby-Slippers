@@ -13,7 +13,7 @@ import javax.inject.Inject
 /**
  * Copies a place photo picked via the system photo picker into app-private storage.
  *
- * The picker only hands back a transient content:// Uri scoped to this device — it
+ * The picker only hands back a temporary link (a content:// address) valid on this device — it
  * isn't a file under the app's own data directory, so Android Auto Backup can't
  * capture it, and it stops resolving after a restore to a new device anyway. Copying
  * the bytes into filesDir makes the photo an ordinary app file that backs up and
@@ -25,10 +25,10 @@ class PlacePhotoStore @Inject constructor(
     private val photoDir: File
         get() = File(context.filesDir, "place_photos").apply { mkdirs() }
 
-    suspend fun copyToLocalStorage(sourceUri: Uri): String? = withContext(Dispatchers.IO) {
+    suspend fun copyToLocalStorage(pickedPhoto: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
             val destination = File(photoDir, "${UUID.randomUUID()}.jpg")
-            val copied = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            val copied = context.contentResolver.openInputStream(pickedPhoto)?.use { input ->
                 destination.outputStream().use { output -> input.copyTo(output) }
                 true
             } ?: false
@@ -37,13 +37,13 @@ class PlacePhotoStore @Inject constructor(
     }
 
     /** No-ops for anything that isn't a file we manage (e.g. a legacy content:// value). */
-    suspend fun delete(managedUriString: String?) {
-        if (managedUriString == null) return
+    suspend fun delete(storedPhotoLocation: String?) {
+        if (storedPhotoLocation == null) return
         withContext(Dispatchers.IO) {
             runCatching {
-                val uri = managedUriString.toUri()
-                if (uri.scheme != "file") return@runCatching
-                val path = uri.path ?: return@runCatching
+                val storedLink = storedPhotoLocation.toUri()
+                if (storedLink.scheme != "file") return@runCatching
+                val path = storedLink.path ?: return@runCatching
                 File(path).takeIf { it.parentFile == photoDir }?.delete()
             }
         }

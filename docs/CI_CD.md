@@ -2,6 +2,20 @@
 
 GitLab CI runs validation on every push and MR, with manual build jobs and automatic deployment, defined in `.gitlab-ci.yml`.
 
+## Terms used here
+
+- **MR** — merge request, GitLab's name for a pull request.
+- **SDK** — here, the Android toolkit: compiler, emulator and system images.
+- **JDK** — the Java toolkit Gradle needs to build the app.
+- **APK** — the file that installs an app directly on a phone.
+- **AAB** — Android App Bundle, the file uploaded to the Play Store.
+- **OIDC** — a standard that lets the CI job prove who it is to AWS/Google without a stored password.
+- **WIF** — Workload Identity Federation: Google Cloud's way of trusting the CI job via OIDC.
+- **GCP** — Google Cloud.
+- **IAM** — the cloud's permission system (who may do what).
+- **ARN** — an AWS resource's unique name.
+- **KMS** — AWS's key service; encrypts/decrypts the signing key.
+
 ---
 
 ## Stages

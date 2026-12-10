@@ -74,9 +74,9 @@ class TripReviewViewModel @Inject constructor(
 
     fun lockIn(): Boolean {
         val candidate = this.candidate ?: return false
-        // Delegated to JourneyStateHolder's own scope rather than viewModelScope: this
-        // ViewModel is cleared as soon as navigation pops TripReview off the back stack,
-        // which would cancel the record+lock-in work before it finished.
+        // Handed to JourneyStateHolder rather than run here: this screen's state is thrown
+        // away as soon as the user leaves Trip Review, which would stop the
+        // record+lock-in work before it finished.
         journeyStateHolder.startJourney(candidate.connection, candidate.from, candidate.to)
         holder.clear()
         return true

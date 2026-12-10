@@ -5,13 +5,13 @@ import kotlinx.coroutines.flow.Flow
 
 interface PlaceRepository {
     fun getPlaces(): Flow<List<Place>>
-    suspend fun upsertPlace(
+    suspend fun saveOrUpdatePlace(
         name: String,
         lat: Double,
         lng: Double,
         sortOrder: Int = 0,
         label: String? = null,
-        photoUri: String? = null,
+        photoLocation: String? = null,
         gridX: Int = 0,
         gridY: Int = 0,
         gridWidth: Int = 2,

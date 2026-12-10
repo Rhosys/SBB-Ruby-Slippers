@@ -1,6 +1,6 @@
 package ch.rhosys.sbb.domain
 
-import ch.rhosys.sbb.data.remote.dto.LocationsResponseDto
+import ch.rhosys.sbb.data.remote.json.LocationsResponseJson
 import ch.rhosys.sbb.domain.model.Connection
 import ch.rhosys.sbb.domain.model.Departure
 import ch.rhosys.sbb.domain.model.SearchEndpoint
@@ -22,6 +22,6 @@ interface TransportRepository {
         limit: Int = DEFAULT_CONNECTION_LIMIT,
     ): List<Connection>
     suspend fun getStationboard(station: String): List<Departure>
-    suspend fun getLocations(query: String): LocationsResponseDto
-    suspend fun getLocationsByCoordinate(lat: Double, lng: Double): LocationsResponseDto
+    suspend fun getLocations(query: String): LocationsResponseJson
+    suspend fun getLocationsByCoordinate(lat: Double, lng: Double): LocationsResponseJson
 }

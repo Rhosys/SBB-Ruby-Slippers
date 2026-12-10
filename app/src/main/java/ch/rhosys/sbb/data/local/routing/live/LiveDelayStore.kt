@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.data.local.routing.rt
+package ch.rhosys.sbb.data.local.routing.live
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -7,15 +7,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class GtfsRtStore @Inject constructor() {
+class LiveDelayStore @Inject constructor() {
 
-    private val _tripUpdates = MutableStateFlow(emptyMap<String, RtTripUpdate>())
-    val tripUpdates: StateFlow<Map<String, RtTripUpdate>> = _tripUpdates.asStateFlow()
+    private val _tripUpdates = MutableStateFlow(emptyMap<String, LiveTripUpdate>())
+    val tripUpdates: StateFlow<Map<String, LiveTripUpdate>> = _tripUpdates.asStateFlow()
 
-    private val _alerts = MutableStateFlow(emptyList<RtAlert>())
-    val alerts: StateFlow<List<RtAlert>> = _alerts.asStateFlow()
+    private val _alerts = MutableStateFlow(emptyList<LiveAlert>())
+    val alerts: StateFlow<List<LiveAlert>> = _alerts.asStateFlow()
 
-    fun update(updates: List<RtTripUpdate>, alerts: List<RtAlert>) {
+    fun update(updates: List<LiveTripUpdate>, alerts: List<LiveAlert>) {
         _tripUpdates.value = updates.associateBy { it.tripId }
         _alerts.value = alerts
     }
@@ -26,11 +26,11 @@ class GtfsRtStore @Inject constructor() {
         return entry.arrivalDelaySec ?: entry.departureDelaySec
     }
 
-    fun alertsForTrip(tripId: String): List<RtAlert> =
+    fun alertsForTrip(tripId: String): List<LiveAlert> =
         _alerts.value.filter { it.informedTripIds.contains(tripId) }
 
-    fun alertsForStop(stopId: String): List<RtAlert> =
+    fun alertsForStop(stopId: String): List<LiveAlert> =
         _alerts.value.filter { it.informedStopIds.contains(stopId) }
 
-    fun allAlerts(): List<RtAlert> = _alerts.value
+    fun allAlerts(): List<LiveAlert> = _alerts.value
 }

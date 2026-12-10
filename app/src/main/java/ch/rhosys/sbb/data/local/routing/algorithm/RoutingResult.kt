@@ -3,8 +3,8 @@ package ch.rhosys.sbb.data.local.routing.algorithm
 import ch.rhosys.sbb.domain.model.JourneyCriteria
 
 data class RoutingResult(
-    // Non-dominated connections found so far (see JourneyCriteria), ordered by departure.
-    // A later emission may add connections the earlier one didn't have.
+    // Connections found so far that nothing else beats on every criterion (see JourneyCriteria), ordered by departure.
+    // A later update may add connections the earlier one didn't have.
     val connections: List<FoundConnection>,
     val isComplete: Boolean,
 )

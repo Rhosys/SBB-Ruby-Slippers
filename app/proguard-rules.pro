@@ -8,10 +8,10 @@
 # kotlinx.serialization — keep generated serializers for DTO classes
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**
--keepclassmembers class ch.rhosys.sbb.data.remote.dto.** {
+-keepclassmembers class ch.rhosys.sbb.data.remote.json.** {
     *** Companion;
 }
--keepclasseswithmembers class ch.rhosys.sbb.data.remote.dto.** {
+-keepclasseswithmembers class ch.rhosys.sbb.data.remote.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 

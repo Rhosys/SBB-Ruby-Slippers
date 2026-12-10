@@ -179,7 +179,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        // Set on the tap intent for the persistent journey notification.
+        // Set on the launch request sent when the persistent journey notification is tapped.
         const val EXTRA_OPEN_JOURNEY = "ch.rhosys.sbb.extra.OPEN_JOURNEY"
     }
 }

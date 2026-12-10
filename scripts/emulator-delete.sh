@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# emulator-delete.sh — Delete the development AVD.
+# emulator-delete.sh — Delete the development emulated phone (AVD).
 # Run via: npm run emulator:delete
 set -euo pipefail
 

@@ -1,6 +1,6 @@
-package ch.rhosys.sbb.data.local.routing.rt
+package ch.rhosys.sbb.data.local.routing.live
 
-data class RtStopDelay(
+data class LiveStopDelay(
     val stopId: String?,
     val stopSeq: Int?,
     val arrivalDelaySec: Int?,
@@ -9,14 +9,14 @@ data class RtStopDelay(
     val departureAbsoluteEpoch: Long?,
 )
 
-data class RtTripUpdate(
+data class LiveTripUpdate(
     val tripId: String,
     val routeId: String,
     val startDate: String,
-    val stopDelays: List<RtStopDelay>,
+    val stopDelays: List<LiveStopDelay>,
 )
 
-data class RtAlert(
+data class LiveAlert(
     val id: String,
     val headerText: String,
     val descriptionText: String,

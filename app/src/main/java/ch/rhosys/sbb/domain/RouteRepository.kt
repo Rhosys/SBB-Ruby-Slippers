@@ -16,7 +16,7 @@ interface RouteRepository {
     suspend fun insertRecurringRoute(route: RecurringRoute): Long
     suspend fun updateRecurringRoute(route: RecurringRoute)
     suspend fun deleteRecurringRoute(id: Long)
-    suspend fun upsertCalendarRoute(
+    suspend fun saveOrUpdateCalendarRoute(
         calendarEventId: Long,
         destinationName: String,
         destinationLat: Double,

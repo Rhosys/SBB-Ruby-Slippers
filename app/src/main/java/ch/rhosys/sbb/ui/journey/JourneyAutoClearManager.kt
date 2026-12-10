@@ -45,7 +45,7 @@ class JourneyAutoClearManager @Inject constructor(
         arrivalEpoch: Long?,
     ) {
         if (toLat != null && toLng != null) {
-            registerDestinationGeofence(toLat, toLng)
+            registerArrivalAlert(toLat, toLng)
         }
         if (arrivalEpoch != null) {
             scheduleArrivalClear(arrivalEpoch)
@@ -62,9 +62,9 @@ class JourneyAutoClearManager @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
-    private fun registerDestinationGeofence(lat: Double, lng: Double) {
-        // Android 10+ requires ACCESS_BACKGROUND_LOCATION for geofences to fire when the
-        // app is not in the foreground. This permission can only be granted via system
+    private fun registerArrivalAlert(lat: Double, lng: Double) {
+        // Android 10+ requires ACCESS_BACKGROUND_LOCATION for area alerts (geofences) to fire when the
+        // app is not on screen. This permission can only be granted via system
         // Settings on API 30+ — no popup is possible. Skip registration if not granted;
         // the arrival-time and missed-boarding workers still provide coverage.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -74,7 +74,7 @@ class JourneyAutoClearManager @Inject constructor(
             if (!granted) return
         }
 
-        val geofence = Geofence.Builder()
+        val arrivalArea = Geofence.Builder()
             .setRequestId(DESTINATION_GEOFENCE_ID)
             .setCircularRegion(lat, lng, DESTINATION_RADIUS_M)
             .setExpirationDuration(Geofence.NEVER_EXPIRE)
@@ -82,9 +82,9 @@ class JourneyAutoClearManager @Inject constructor(
             .build()
         val request = GeofencingRequest.Builder()
             .setInitialTrigger(0)
-            .addGeofence(geofence)
+            .addGeofence(arrivalArea)
             .build()
-        geofencingClient.addGeofences(request, geofencePendingIntent())
+        geofencingClient.addGeofences(request, arrivalAlertIntent())
     }
 
     private fun scheduleArrivalClear(arrivalEpoch: Long) {
@@ -109,8 +109,8 @@ class JourneyAutoClearManager @Inject constructor(
         workManager.enqueueUniqueWork(MissedBoardingWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
-    private fun geofencePendingIntent(): PendingIntent {
-        val intent = Intent(context, JourneyGeofenceReceiver::class.java)
+    private fun arrivalAlertIntent(): PendingIntent {
+        val intent = Intent(context, JourneyArrivalReceiver::class.java)
             .setAction("ch.rhosys.sbb.GEOFENCE_TRANSITION")
         return PendingIntent.getBroadcast(
             context, 0, intent,

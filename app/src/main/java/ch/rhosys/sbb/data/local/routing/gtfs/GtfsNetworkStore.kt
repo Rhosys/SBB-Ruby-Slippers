@@ -9,23 +9,24 @@ class GtfsNetworkStore @Inject constructor(dir: File) {
     private val dir = dir.also { it.mkdirs() }
     private val binaryFile = File(dir, "network.bin")
     private val metaFile = File(dir, "meta.txt")
-    private val etagFile = File(dir, "etag.txt")
+    private val versionTagFile = File(dir, "etag.txt")
     private val urlFile  = File(dir, "url.txt")
 
     fun hasData(): Boolean = binaryFile.exists()
 
     // False when the cache is missing or was written in an older binary format — the
-    // import worker then skips its ETag check so an unchanged feed is still re-imported
-    // instead of a 304 leaving an unreadable cache in place forever.
+    // import job then skips its "has the download changed?" check (ETag), so an unchanged
+    // download is still re-imported instead of "not changed" (HTTP 304) leaving an
+    // unreadable cache in place forever.
     fun hasCurrentFormat(): Boolean = binaryFile.exists() &&
         runCatching { binaryFile.inputStream().use { GtfsNetworkSerializer.isCurrentVersion(it) } }.getOrDefault(false)
 
     fun lastImportMillis(): Long = runCatching { metaFile.readText().trim().toLong() }.getOrDefault(0L)
 
-    fun lastEtag(): String? = runCatching { etagFile.readText().trim().takeIf { it.isNotBlank() } }.getOrNull()
+    fun lastVersionTag(): String? = runCatching { versionTagFile.readText().trim().takeIf { it.isNotBlank() } }.getOrNull()
     fun lastUrl():  String? = runCatching { urlFile.readText().trim().takeIf { it.isNotBlank() } }.getOrNull()
 
-    fun writeEtag(etag: String) { etagFile.writeText(etag) }
+    fun writeVersionTag(versionTag: String) { versionTagFile.writeText(versionTag) }
     fun writeUrl(url: String)   { urlFile.writeText(url) }
 
     fun write(parsed: GtfsParser.ParsedGtfs) {

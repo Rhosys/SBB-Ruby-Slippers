@@ -4,6 +4,23 @@ V2 scope: on-device routing engine, fares, a
 real-time home-screen widget, and Wear OS. We work through these one at a time.
 Each question records its status and, once decided, where the decision lives.
 
+## Terms used here
+
+- **GTFS** — the standard file format public-transport operators publish timetables in (stops, trips, times). "The feed" = the downloaded timetable.
+- **GTFS-RT** — the live add-on to GTFS: delays, cancellations and alerts, refreshed every ~30 s. Shortened to RT.
+- **RAPTOR** — the standard algorithm for finding journeys in a timetable. It works in rounds: round 1 = no changes, round 2 = one change, and so on.
+- **Pareto** — keep every option nothing else beats on *all* criteria at once (e.g. a slower journey with fewer changes stays).
+- **CSR** — Compressed Sparse Row: one long list of values plus a list of where each group starts in it. Compact and fast to scan.
+- **mmap** — memory-mapping: the OS treats a file as if it were memory and loads only the parts actually read.
+- **CDN** — a content delivery network: servers worldwide that hand out the same file fast.
+- **FTS** — full-text search, a database feature for fast word search.
+- **HRDF** — the old Swiss timetable format, replaced by GTFS for us.
+- **Room** — Android's on-device database library (SQLite underneath).
+- **Flow** — a value that keeps updating over time, which screens subscribe to.
+- **background task** — work that runs without freezing the screen (Kotlin calls these coroutines).
+- **geofence** — an alert Android raises when the phone enters or leaves an area.
+- **Swiss terms** — HB = Hauptbahnhof (main station); IC/IR = InterCity/InterRegio trains; S8 etc. = S-Bahn suburban lines; GA = the Swiss all-network travel pass; Fahrplanwechsel = the yearly timetable change in December.
+
 Status legend: ✅ decided · 🔄 in progress · 🔲 open
 
 ---

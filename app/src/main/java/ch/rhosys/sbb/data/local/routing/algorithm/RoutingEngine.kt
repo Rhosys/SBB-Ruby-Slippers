@@ -5,7 +5,7 @@ import ch.rhosys.sbb.data.local.routing.gtfs.GtfsNetwork
 import ch.rhosys.sbb.data.local.routing.gtfs.GtfsRoute
 import ch.rhosys.sbb.data.local.routing.gtfs.GtfsTrip
 import ch.rhosys.sbb.domain.model.COMFORTABLE_TRANSFER_SLACK_SECONDS
-import ch.rhosys.sbb.domain.model.paretoOptimal
+import ch.rhosys.sbb.domain.model.keepUnbeaten
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.math.roundToInt
@@ -21,14 +21,14 @@ internal const val MIN_SAME_STOP_TRANSFER_SECONDS = 60
 // scan's latest departure, which can be optimistic) holds no journey that makes it.
 private const val ARRIVE_BY_EXTRA_WINDOWS = 2
 
-// Range RAPTOR: returns every journey in the query's departure window that no other
+// RAPTOR (a standard timetable-routing algorithm), "range" variant: returns every journey in the query's departure window that no other
 // journey beats on all of JourneyCriteria (leave later, arrive earlier, fewer changes,
 // more transfer slack) — not just the single fastest one.
 //
 // How the set is built:
 //  1. Departure times: every time a trip leaves an origin stop (or a stop one walk away,
 //     minus the walk) inside the window.
-//  2. rRAPTOR: those times are processed latest first, and arrival labels are kept between
+//  2. Latest first (the "range" trick): those times are processed latest first, and arrival steps are kept between
 //     them, so a journey is only recorded when leaving at that time gets you somewhere
 //     strictly earlier than leaving later does. Labels are per round (= transit legs), so
 //     a journey with more changes is only kept when it actually arrives earlier.
@@ -36,7 +36,7 @@ private const val ARRIVE_BY_EXTRA_WINDOWS = 2
 //     a walked change just the walk) and a comfortable one where every change must leave
 //     COMFORTABLE_TRANSFER_SLACK_SECONDS spare. The second finds the "one train earlier,
 //     but a relaxed change" alternatives the first pass prunes.
-//  4. The union is filtered with paretoOptimal — the same rule the UI applies.
+//  4. The union is filtered with keepUnbeaten — the same rule the UI applies.
 //
 // Every transfer is planned against the incoming leg's *expected* arrival (scheduled +
 // ExpectedDelayProvider), so a known delay can make a change infeasible or tight.
@@ -46,16 +46,19 @@ class RoutingEngine(
     private val expectedDelays: ExpectedDelayProvider = ExpectedDelayProvider.NONE,
 ) {
 
-    // One step of a journey, linked backwards. Immutable, so a better label replacing an
+    // One step of a journey, linked backwards. Immutable, so a better step replacing an
     // older one at some stop never rewrites a journey already built through the old one.
-    private class Label(
+    private class Step(
         val leg: FoundLeg?,       // null only for the origin itself
-        val prev: Label?,
+        val prev: Step?,
         // Reached after at least one transit leg — boarding from here is a transfer.
         val afterTransit: Boolean,
+        // Only on a journey's first step: seconds on foot from the user to that origin stop.
+        val walkFromUserSeconds: Int = 0,
     )
 
-    private val originLabel = Label(leg = null, prev = null, afterTransit = false)
+    private fun walkFromUser(query: RoutingQuery, stop: Int): Int = query.originWalkSeconds[stop] ?: 0
+    private fun walkToTarget(query: RoutingQuery, stop: Int): Int = query.destinationWalkSeconds[stop] ?: 0
 
     fun route(query: RoutingQuery): Flow<RoutingResult> = flow {
         val deadlineMs = System.currentTimeMillis() + BUDGET_MS
@@ -66,9 +69,9 @@ class RoutingEngine(
         var windowStart: Int
         val windowEnd: Int
         var widenings = 0
-        when (val rt = query.routingTime) {
+        when (val time = query.routingTime) {
             is RoutingTime.DepartAfter -> {
-                val requested = rt.time.toSecondOfDay()
+                val requested = time.time.toSecondOfDay()
                 // Anchor the window on the first real departure, so a quiet period right
                 // after the requested time still returns the next connections.
                 val first = departureCandidates(query, active, requested, INF).minOrNull() ?: return@flow
@@ -77,12 +80,12 @@ class RoutingEngine(
                 arrivalCap = INF
             }
             is RoutingTime.DepartBetween -> {
-                windowStart = rt.from.toSecondOfDay()
-                windowEnd = rt.to.toSecondOfDay()
+                windowStart = time.from.toSecondOfDay()
+                windowEnd = time.to.toSecondOfDay()
                 arrivalCap = INF
             }
             is RoutingTime.ArriveBy -> {
-                val deadline = rt.time.toSecondOfDay()
+                val deadline = time.time.toSecondOfDay()
                 val latest = latestDepartureArrivingBy(query, deadline, active) ?: return@flow
                 windowStart = latest - windowSec
                 windowEnd = deadline
@@ -97,13 +100,15 @@ class RoutingEngine(
             while (true) {
                 val candidates = departureCandidates(query, active, windowStart, windowEnd)
                 found += rangeSearch(query, active, candidates, requiredSlack, deadlineMs)
-                    .filter { it.criteria.arrivalEpochSeconds - it.walkFromLastStop <= arrivalCap }
+                    // The deadline covers the walk from the last stop to the destination too,
+                    // except a caller's fixed extra walk (query.walkFromLastStop).
+                    .filter { it.criteria.arrivalEpochSeconds - query.walkFromLastStop.seconds <= arrivalCap }
                 if (i > 0 || found.isNotEmpty() || widenings-- <= 0) break
                 windowStart -= windowSec
             }
             val shown = found
                 .distinctBy { it.legs }
-                .paretoOptimal { it.criteria }
+                .keepUnbeaten { it.criteria }
                 .sortedWith(compareBy({ it.departureSeconds }, { it.arrivalSeconds }))
             if (shown.isNotEmpty()) emit(RoutingResult(connections = shown, isComplete = i == passes.lastIndex))
         }
@@ -119,17 +124,21 @@ class RoutingEngine(
         deadlineMs: Long,
     ): List<FoundConnection> {
         val n = network.stops.size
-        // tau[k][s]: earliest expected arrival at s using at most k transit legs' worth of
-        // labels — kept across departure times (the rRAPTOR trick). A new label only counts
-        // if it beats every label with k or fewer legs: one with *more* legs doesn't
-        // dominate it (fewer changes is a criterion), so a slower direct train survives a
+        // earliestArrival[k][s]: earliest expected arrival at s using at most k transit legs' worth of
+        // steps — kept across departure times (the "range" trick from step 2 above). A new step only counts
+        // if it beats every step with k or fewer legs: one with *more* legs doesn't
+        // beat it (fewer changes is a criterion), so a slower direct train survives a
         // faster journey with a change.
-        val tau = Array(MAX_ROUNDS + 1) { IntArray(n) { INF } }
-        val labels = Array(MAX_ROUNDS + 1) { arrayOfNulls<Label>(n) }
+        val earliestArrival = Array(MAX_ROUNDS + 1) { IntArray(n) { INF } }
+        val steps = Array(MAX_ROUNDS + 1) { arrayOfNulls<Step>(n) }
         val origins = query.originStopIds.distinct()
         val dests = query.destinationStopIds.distinct()
+        val originSteps = origins.associateWith { o ->
+            Step(leg = null, prev = null, afterTransit = false, walkFromUserSeconds = walkFromUser(query, o))
+        }
         val isDest = BooleanArray(n).also { a -> dests.forEach { a[it] = true } }
-        // destByRound[k]: earliest arrival at any destination with exactly-k-leg labels.
+        // destByRound[k]: earliest arrival at the user's destination (after the walk from the
+        // stop) with exactly-k-leg steps.
         val destByRound = IntArray(MAX_ROUNDS + 1) { INF }
         val out = mutableListOf<FoundConnection>()
 
@@ -137,16 +146,16 @@ class RoutingEngine(
         val markedList = ArrayList<Int>()
         fun mark(s: Int) { if (!marked[s]) { marked[s] = true; markedList += s } }
         fun clearMarks() { markedList.forEach { marked[it] = false }; markedList.clear() }
-        fun bestUpTo(k: Int, s: Int): Int { var m = INF; for (j in 0..k) m = minOf(m, tau[j][s]); return m }
+        fun bestUpTo(k: Int, s: Int): Int { var m = INF; for (j in 0..k) m = minOf(m, earliestArrival[j][s]); return m }
         fun destBoundUpTo(k: Int): Int { var m = INF; for (j in 0..k) m = minOf(m, destByRound[j]); return m }
-        fun improve(k: Int, s: Int, time: Int, label: Label): Boolean {
+        fun improve(k: Int, s: Int, time: Int, step: Step): Boolean {
             // Local pruning, then target pruning: nothing reached later than a destination
             // already is (with as few legs) can lead to a better journey.
             if (time >= bestUpTo(k, s) || time >= destBoundUpTo(k)) return false
-            tau[k][s] = time
-            labels[k][s] = label
+            earliestArrival[k][s] = time
+            steps[k][s] = step
             mark(s)
-            if (isDest[s]) destByRound[k] = minOf(destByRound[k], time)
+            if (isDest[s]) destByRound[k] = minOf(destByRound[k], time + walkToTarget(query, s))
             return true
         }
 
@@ -154,16 +163,17 @@ class RoutingEngine(
             if (System.currentTimeMillis() > deadlineMs) break
             clearMarks()
 
-            // Round 0: at the origin at t, or one walk away from it.
+            // Round 0: leaving the door at t, at each origin stop once walked there, or one
+            // more walk away from it.
             for (o in origins) {
-                tau[0][o] = t
-                labels[0][o] = originLabel
+                earliestArrival[0][o] = t + walkFromUser(query, o)
+                steps[0][o] = originSteps.getValue(o)
                 mark(o)
             }
             for (o in origins) {
                 for ((nb, meters) in network.stopToTransfers[o].orEmpty()) {
                     val walk = walkSeconds(query, meters)
-                    improve(0, nb, t + walk, Label(FoundLeg.Walk(o, nb, walk), originLabel, afterTransit = false))
+                    improve(0, nb, earliestArrival[0][o] + walk, Step(FoundLeg.Walk(o, nb, walk), originSteps.getValue(o), afterTransit = false))
                 }
             }
 
@@ -181,13 +191,13 @@ class RoutingEngine(
                 }
                 clearMarks()
 
-                val prevTau = tau[k - 1]
-                val prevLabels = labels[k - 1]
+                val prevTau = earliestArrival[k - 1]
+                val prevSteps = steps[k - 1]
                 for ((r, firstPos) in queue) {
                     val route = network.routes[r]
                     var trip: GtfsTrip? = null
                     var boardPos = -1
-                    var boardLabel: Label? = null
+                    var boardStep: Step? = null
                     for (p in firstPos until route.stopIds.size) {
                         val s = route.stopIds[p]
                         if (trip != null) {
@@ -202,18 +212,18 @@ class RoutingEngine(
                                 alightSeconds = tripArrival(trip, p),
                                 expectedDelaySeconds = delay,
                             )
-                            improve(k, s, leg.alightSeconds + delay, Label(leg, boardLabel, afterTransit = true))
+                            improve(k, s, leg.alightSeconds + delay, Step(leg, boardStep, afterTransit = true))
                         }
                         // Can we be here in time for an earlier trip of this route?
-                        val arrivedLabel = prevLabels[s]
-                        if (p < route.stopIds.size - 1 && prevTau[s] < INF && arrivedLabel != null) {
-                            val ready = prevTau[s] + waitBeforeBoarding(arrivedLabel, requiredSlack)
+                        val arrivedStep = prevSteps[s]
+                        if (p < route.stopIds.size - 1 && prevTau[s] < INF && arrivedStep != null) {
+                            val ready = prevTau[s] + waitBeforeBoarding(arrivedStep, requiredSlack)
                             if (trip == null || ready <= tripDeparture(trip, p)) {
                                 val candidate = earliestTrip(route, p, ready, active)
                                 if (candidate != null && (trip == null || tripDeparture(candidate, p) < tripDeparture(trip, p))) {
                                     trip = candidate
                                     boardPos = p
-                                    boardLabel = arrivedLabel
+                                    boardStep = arrivedStep
                                 }
                             }
                         }
@@ -222,15 +232,15 @@ class RoutingEngine(
 
                 // Walking transfers out of every stop a vehicle just improved.
                 for (s in markedList.toList()) {
-                    val from = labels[k][s] ?: continue
+                    val from = steps[k][s] ?: continue
                     for ((nb, meters) in network.stopToTransfers[s].orEmpty()) {
                         val walk = walkSeconds(query, meters)
-                        improve(k, nb, tau[k][s] + walk, Label(FoundLeg.Walk(s, nb, walk), from, afterTransit = true))
+                        improve(k, nb, earliestArrival[k][s] + walk, Step(FoundLeg.Walk(s, nb, walk), from, afterTransit = true))
                     }
                 }
 
                 for (d in dests) {
-                    if (marked[d]) labels[k][d]?.let { buildConnection(it, query) }?.let(out::add)
+                    if (marked[d]) steps[k][d]?.let { buildConnection(it, d, query) }?.let(out::add)
                 }
             }
         }
@@ -240,18 +250,20 @@ class RoutingEngine(
     // Time needed between being at a stop and a departure from it: nothing at the start
     // of the journey, otherwise the transfer's required slack — never less than a
     // same-stop change takes (a walked change already spent its time walking).
-    private fun waitBeforeBoarding(arrived: Label, requiredSlack: Int): Int = when {
+    private fun waitBeforeBoarding(arrived: Step, requiredSlack: Int): Int = when {
         !arrived.afterTransit -> 0
         arrived.leg is FoundLeg.Transit -> maxOf(MIN_SAME_STOP_TRANSFER_SECONDS, requiredSlack)
         else -> requiredSlack
     }
 
-    private fun buildConnection(last: Label, query: RoutingQuery): FoundConnection? {
+    private fun buildConnection(last: Step, destination: Int, query: RoutingQuery): FoundConnection? {
         val legs = ArrayList<FoundLeg>()
-        var label: Label? = last
-        while (label != null) {
-            label.leg?.let { legs.add(it) }
-            label = label.prev
+        var step: Step? = last
+        var first = last
+        while (step != null) {
+            step.leg?.let { legs.add(it) }
+            first = step
+            step = step.prev
         }
         legs.reverse()
         val transitLegs = legs.filterIsInstance<FoundLeg.Transit>()
@@ -260,8 +272,8 @@ class RoutingEngine(
             legs = legs,
             departureSeconds = transitLegs.first().boardSeconds,
             arrivalSeconds = transitLegs.last().alightSeconds,
-            walkToFirstStop = query.walkToFirstStop.seconds,
-            walkFromLastStop = query.walkFromLastStop.seconds,
+            walkToFirstStop = query.walkToFirstStop.seconds + first.walkFromUserSeconds,
+            walkFromLastStop = query.walkFromLastStop.seconds + walkToTarget(query, destination),
         )
     }
 
@@ -281,8 +293,9 @@ class RoutingEngine(
             }
         }
         for (o in query.originStopIds.distinct()) {
-            addDeparturesAt(o, 0)
-            for ((nb, meters) in network.stopToTransfers[o].orEmpty()) addDeparturesAt(nb, walkSeconds(query, meters))
+            val toStop = walkFromUser(query, o)
+            addDeparturesAt(o, toStop)
+            for ((nb, meters) in network.stopToTransfers[o].orEmpty()) addDeparturesAt(nb, toStop + walkSeconds(query, meters))
         }
         return result
     }
@@ -302,7 +315,7 @@ class RoutingEngine(
         val boardsHere = BooleanArray(n)
 
         var marked = HashSet<Int>()
-        for (d in query.destinationStopIds) { latest[d] = arriveBy; marked += d }
+        for (d in query.destinationStopIds) { latest[d] = arriveBy - walkToTarget(query, d); marked += d }
 
         fun walkInto(stops: Collection<Int>): Set<Int> {
             val improved = HashSet<Int>()
@@ -358,7 +371,7 @@ class RoutingEngine(
             marked.addAll(walkInto(improved))
         }
 
-        return query.originStopIds.filter { viaTransit[it] }.maxOfOrNull { latest[it] }
+        return query.originStopIds.filter { viaTransit[it] }.maxOfOrNull { latest[it] - walkFromUser(query, it) }
     }
 
     // ---- Trip lookups -------------------------------------------------------------

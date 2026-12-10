@@ -16,7 +16,7 @@ import ch.rhosys.sbb.domain.model.MapStop
 import ch.rhosys.sbb.domain.model.SearchEndpoint
 import ch.rhosys.sbb.domain.model.Stop
 import ch.rhosys.sbb.domain.model.TransportMode
-import ch.rhosys.sbb.domain.model.paretoOptimal
+import ch.rhosys.sbb.domain.model.keepUnbeaten
 import ch.rhosys.sbb.util.lowercaseAscii
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -37,9 +37,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private val SWISS_ZONE = ZoneId.of("Europe/Zurich")
-private const val WALK_RADIUS_METERS = 500.0
-private const val MAX_ORIGIN_STOPS = 5
-private const val MAX_DEST_STOPS = 5
+// Every stop within 500 m is searched from at once, each with its own walk; only when there's
+// none does the search reach out to 1 km, then 2 km. Nothing within 2 km doesn't happen in
+// Switzerland — it means the position or the timetable is wrong, so it's reported, not widened.
+// The live-API search (no downloaded timetable) uses the same radii to choose its one stop.
+val STOP_SEARCH_RADII_METERS = listOf(500.0, 1_000.0, 2_000.0)
+
+// "500 m", "1 km", "2 km"
+fun radiusLabel(meters: Double): String = if (meters < 1_000) "${meters.toInt()} m" else "${(meters / 1_000).toInt()} km"
 // Paging (see pageConnections): at most this many connections per page…
 const val PAGE_MAX_RESULTS = 10
 // …found no further than this from the edge of the list.
@@ -93,11 +98,11 @@ class LocalTransportRepository @Inject constructor(
         return withContext(Dispatchers.Default) { data.mapStops }
     }
 
-    // Instant, offline name search over the on-device GTFS stop cache — a substring match
+    // Instant, offline name search over the stops in the downloaded timetable (GTFS) — a substring match
     // against the ASCII-lowercased name, so "zurich" still matches "Zürich" but distinct
     // accented names never collapse into the same key. Meant to be combined with (and
-    // deduplicated against) the live API suggestions, not to replace them: the cache only
-    // covers stops in the last-imported GTFS feed, and never departures/times.
+    // duplicates removed against) the live API suggestions, not to replace them: the cache only
+    // covers stops in the last-downloaded timetable, and never departures/times.
     suspend fun searchStopNames(query: String, max: Int = 5): List<StopSuggestion> {
         val data = getOrLoad() ?: return emptyList()
         val q = query.trim().lowercaseAscii()
@@ -138,29 +143,44 @@ class LocalTransportRepository @Inject constructor(
             return@flow
         }
 
-        val originIds = resolveStopIds(from, data.parsed.network)
-        val destIds = resolveStopIds(to, data.parsed.network)
+        val network = data.parsed.network
+        val paceMetersPerSecond = walkingPaceKmh * 1000.0 / 3600.0
+        val origins = resolveStops(from, network)
+        val dests = resolveStops(to, network)
 
-        if (originIds.isEmpty() || destIds.isEmpty()) {
-            emit(LocalRoutingState.NoResults("No stops found near ${if (originIds.isEmpty()) from.displayName() else to.displayName()}"))
+        fun details() = searchDetails(from, to, origins, dests, date, routingTime, paceMetersPerSecond, data)
+
+        if (origins.isEmpty() || dests.isEmpty()) {
+            val missing = if (origins.isEmpty()) from else to
+            emit(
+                LocalRoutingState.NoResults(
+                    reason = if (missing.hasPosition()) {
+                        "No stops within 2 km of ${missing.displayName()}. That shouldn't happen in " +
+                            "Switzerland: the position or the downloaded timetable is probably wrong."
+                    } else "No stop matches \"${missing.displayName()}\"",
+                    details = details(),
+                ),
+            )
             return@flow
         }
 
         val query = RoutingQuery(
-            originStopIds = originIds,
-            destinationStopIds = destIds,
+            originStopIds = origins.map { it.stop.id },
+            destinationStopIds = dests.map { it.stop.id },
+            originWalkSeconds = origins.associate { it.stop.id to it.walkSeconds(paceMetersPerSecond) },
+            destinationWalkSeconds = dests.associate { it.stop.id to it.walkSeconds(paceMetersPerSecond) },
             date = date,
             routingTime = routingTime,
             walkToFirstStop = walkToFirstStop,
             walkFromLastStop = walkFromLastStop,
-            walkingPaceMetersPerSecond = walkingPaceKmh * 1000.0 / 3600.0,
+            walkingPaceMetersPerSecond = paceMetersPerSecond,
             window = window,
         )
 
         var hadAnyResult = false
         data.engine.route(query).collect { result ->
             val connections = result.connections.mapNotNull { found ->
-                found.toDomain(data.parsed.network, date, walkToFirstStop, walkFromLastStop)
+                found.toDomain(network, date)
             }
             if (connections.isNotEmpty()) {
                 hadAnyResult = true
@@ -169,12 +189,12 @@ class LocalTransportRepository @Inject constructor(
         }
 
         if (!hadAnyResult) {
-            emit(LocalRoutingState.NoResults())
+            emit(LocalRoutingState.NoResults(details = details()))
         }
     }
 
     // One page outward from an edge of the list already shown: the [maxResults]
-    // non-dominated connections leaving nearest to [edge] — strictly after it for LATER,
+    // connections nothing else beats on every criterion, leaving nearest to [edge] — strictly after it for LATER,
     // strictly before it for EARLIER — looking no further than [span] away. Unlike the
     // first search this is bounded by count, not by a time window, so a busy route
     // pages a few minutes at a time and a quiet one jumps straight to its next train.
@@ -205,7 +225,7 @@ class LocalTransportRepository @Inject constructor(
                     !dep.isBefore(start) && !dep.isAfter(end)
                 }
                 .distinctBy { it.stableKey }
-                .paretoOptimal { it.criteria }
+                .keepUnbeaten { it.criteria }
             if (found.size >= maxResults || reach >= span) {
                 val nearestFirst = when (direction) {
                     PageDirection.LATER -> found.sortedBy { it.departure.scheduledTime }
@@ -243,40 +263,102 @@ class LocalTransportRepository @Inject constructor(
 
     // ---- Stop resolver -------------------------------------------------------
 
-    private fun resolveStopIds(endpoint: SearchEndpoint, network: GtfsNetwork): List<Int> =
-        when (endpoint) {
-            is SearchEndpoint.CurrentLocation ->
-                nearbyStops(network.stops, endpoint.lat, endpoint.lng, WALK_RADIUS_METERS, MAX_ORIGIN_STOPS)
-                    .map { it.id }
+    // A stop the search may start or end at, and how far it is (straight line) from the
+    // user's position — 0 for a stop picked by name.
+    internal data class StopChoice(val stop: GtfsStop, val meters: Double, val radiusMeters: Double?) {
+        fun walkSeconds(paceMetersPerSecond: Double): Int = kotlin.math.round(meters / paceMetersPerSecond).toInt()
+    }
 
+    private fun SearchEndpoint.hasPosition(): Boolean = when (this) {
+        is SearchEndpoint.CurrentLocation -> true
+        is SearchEndpoint.NamedPlace -> lat != null && lng != null
+    }
+
+    private fun resolveStops(endpoint: SearchEndpoint, network: GtfsNetwork): List<StopChoice> =
+        when (endpoint) {
+            is SearchEndpoint.CurrentLocation -> stopsAround(network.stops, endpoint.lat, endpoint.lng)
             is SearchEndpoint.NamedPlace -> {
                 val lat = endpoint.lat
                 val lng = endpoint.lng
-                if (lat != null && lng != null) {
-                    nearbyStops(network.stops, lat, lng, WALK_RADIUS_METERS, MAX_DEST_STOPS).map { it.id }
-                } else {
-                    val query = endpoint.name.lowercase()
-                    network.stops.filter { it.name.lowercase().contains(query) }
-                        .take(MAX_DEST_STOPS)
-                        .map { it.id }
-                }
+                if (lat != null && lng != null) stopsAround(network.stops, lat, lng)
+                else stopsNamed(network.stops, endpoint.name).map { StopChoice(it, 0.0, null) }
             }
         }
 
-    private fun nearbyStops(stops: List<GtfsStop>, lat: Double, lng: Double, radiusM: Double, max: Int): List<GtfsStop> =
-        stops.map { it to haversineMeters(it.lat, it.lng, lat, lng) }
-            .filter { (_, d) -> d <= radiusM }
+    // A station is listed once per platform under the same name, so a name means every
+    // stop with that exact name (all platforms). Without an exact match, the shortest
+    // name containing the text — still all of its platforms.
+    private fun stopsNamed(stops: List<GtfsStop>, name: String): List<GtfsStop> {
+        val key = name.trim().lowercaseAscii()
+        stops.filter { it.name.lowercaseAscii() == key }.takeIf { it.isNotEmpty() }?.let { return it }
+        val best = stops.asSequence().map { it.name }.filter { it.lowercaseAscii().contains(key) }
+            .minByOrNull { it.length } ?: return emptyList()
+        return stops.filter { it.name == best }
+    }
+
+    // Every stop within the smallest radius in STOP_SEARCH_RADII_METERS that has any.
+    private fun stopsAround(stops: List<GtfsStop>, lat: Double, lng: Double): List<StopChoice> {
+        val byDistance = stops.asSequence()
+            .filter { !(it.lat == 0.0 && it.lng == 0.0) }
+            .map { it to haversineMeters(it.lat, it.lng, lat, lng) }
             .sortedBy { (_, d) -> d }
-            .take(max)
-            .map { (stop, _) -> stop }
+            .toList()
+        val nearest = byDistance.firstOrNull()?.second ?: return emptyList()
+        val radius = STOP_SEARCH_RADII_METERS.firstOrNull { nearest <= it } ?: return emptyList()
+        return byDistance.takeWhile { (_, d) -> d <= radius }.map { (stop, d) -> StopChoice(stop, d, radius) }
+    }
+
+    // Plain-text report of what a search used, for the "Details" section of its message.
+    private fun searchDetails(
+        from: SearchEndpoint,
+        to: SearchEndpoint,
+        origins: List<StopChoice>,
+        dests: List<StopChoice>,
+        date: LocalDate,
+        routingTime: RoutingTime,
+        paceMetersPerSecond: Double,
+        data: CachedData,
+    ): String = buildString {
+        fun endpoint(e: SearchEndpoint) = when (e) {
+            is SearchEndpoint.CurrentLocation -> "${e.displayName()} (%.5f, %.5f)".format(e.lat, e.lng)
+            is SearchEndpoint.NamedPlace -> e.name + if (e.lat != null && e.lng != null) " (%.5f, %.5f)".format(e.lat, e.lng) else ""
+        }
+        fun stops(label: String, list: List<StopChoice>) {
+            val radius = list.firstOrNull()?.radiusMeters
+            appendLine("$label: ${list.size} stop(s)" + (radius?.let { " within ${radiusLabel(it)}" } ?: " by name"))
+            list.take(15).forEach { c ->
+                val walk = c.walkSeconds(paceMetersPerSecond)
+                appendLine("  • ${c.stop.name} [#${c.stop.id}]" +
+                    if (c.radiusMeters != null) " — ${c.meters.toInt()} m, ${(walk + 59) / 60} min walk" else "")
+            }
+            if (list.size > 15) appendLine("  • … ${list.size - 15} more")
+        }
+        appendLine("From: ${endpoint(from)}")
+        appendLine("To: ${endpoint(to)}")
+        appendLine("Date: $date, ${routingTime.describe()}")
+        appendLine("Searched: on-device timetable")
+        stops("Start stops", origins)
+        stops("End stops", dests)
+        val running = data.parsed.calendar.activeServiceIds(date)
+        val tripsToday = data.parsed.network.routes.sumOf { r -> r.trips.count { it.serviceId.isEmpty() || it.serviceId in running } }
+        appendLine("Timetable: ${data.parsed.network.stops.size} stops, ${data.parsed.network.routes.size} routes; " +
+            "$tripsToday trips run on $date")
+    }
+
+    private fun RoutingTime.describe(): String = when (this) {
+        is RoutingTime.DepartAfter -> "leaving after $time"
+        is RoutingTime.ArriveBy -> "arriving by $time"
+        is RoutingTime.DepartBetween -> "leaving between $from and $to"
+    }
+
 
     // ---- Domain conversion ---------------------------------------------------
 
+    // Walks to the first stop and from the last come from the connection itself: each start
+    // and end stop has its own walk.
     private fun FoundConnection.toDomain(
         network: GtfsNetwork,
         date: LocalDate,
-        walkToFirst: Duration,
-        walkFromLast: Duration,
     ): Connection? {
         val dayStartInstant = date.atStartOfDay(SWISS_ZONE).toInstant()
         val domainLegs = legs.map { leg ->
@@ -324,13 +406,13 @@ class LocalTransportRepository @Inject constructor(
             arrival = transitLegs.last().arrival,
             legs = domainLegs,
             transfers = maxOf(0, transitLegs.size - 1),
-            walkToFirstStop = walkToFirst,
-            walkFromLastStop = walkFromLast,
+            walkToFirstStop = Duration.ofSeconds(walkToFirstStop),
+            walkFromLastStop = Duration.ofSeconds(walkFromLastStop),
         )
     }
 }
 
-// Haversine distance in metres between two WGS-84 coordinates.
+// Straight-line distance in metres between two GPS positions, along the Earth's curve (haversine formula).
 internal fun haversineMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
     val r = 6_371_000.0
     val dLat = Math.toRadians(lat2 - lat1)

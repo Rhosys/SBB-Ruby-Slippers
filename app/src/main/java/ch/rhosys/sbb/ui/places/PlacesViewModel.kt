@@ -23,7 +23,7 @@ data class HomeEditUiState(
     val places: List<Place> = emptyList(),
     val addQuery: String = "",
     val addLabel: String = "",
-    val addPhotoUri: String? = null,
+    val addPhotoLocation: String? = null,
     val addSuggestions: List<SuggestionItem> = emptyList(),
     val isAddSuggesting: Boolean = false,
     val showAddDialog: Boolean = false,
@@ -31,7 +31,7 @@ data class HomeEditUiState(
     val addError: String? = null,
     val editingPlace: Place? = null,
     val editLabel: String = "",
-    val editPhotoUri: String? = null,
+    val editPhotoLocation: String? = null,
     val showDeleteConfirm: Boolean = false,
 )
 
@@ -52,8 +52,8 @@ class HomeEditViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HomeEditUiState())
     val uiState: StateFlow<HomeEditUiState> = _uiState
 
-    private var suggestJob: Job? = null
-    private var localSuggestJob: Job? = null
+    private var suggestTask: Job? = null
+    private var localSuggestTask: Job? = null
 
     init {
         viewModelScope.launch {
@@ -67,7 +67,7 @@ class HomeEditViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             editingPlace = place,
             editLabel = place.label ?: "",
-            editPhotoUri = place.photoUri,
+            editPhotoLocation = place.photoLocation,
         )
     }
 
@@ -76,43 +76,43 @@ class HomeEditViewModel @Inject constructor(
     }
 
     // A picked photo is copied into app storage immediately (see PlacePhotoStore) so it
-    // survives Android Auto Backup, but that means the copy sitting in editPhotoUri is
+    // survives Android Auto Backup, but that means the copy sitting in editPhotoLocation is
     // only "real" once confirmEdit() actually saves it — replacing or cancelling has to
     // clean up whichever copy never got attached to the place, without ever touching the
     // place's still-current saved photo.
-    fun onEditPhotoSelected(uri: Uri?) {
-        val original = _uiState.value.editingPlace?.photoUri
-        val uncommittedPrevious = _uiState.value.editPhotoUri.takeIf { it != original }
-        if (uri == null) {
-            _uiState.value = _uiState.value.copy(editPhotoUri = null)
+    fun onEditPhotoSelected(pickedPhoto: Uri?) {
+        val original = _uiState.value.editingPlace?.photoLocation
+        val uncommittedPrevious = _uiState.value.editPhotoLocation.takeIf { it != original }
+        if (pickedPhoto == null) {
+            _uiState.value = _uiState.value.copy(editPhotoLocation = null)
             viewModelScope.launch { photoStore.delete(uncommittedPrevious) }
             return
         }
         viewModelScope.launch {
-            val localUri = photoStore.copyToLocalStorage(uri)
-            _uiState.value = _uiState.value.copy(editPhotoUri = localUri)
+            val storedPhoto = photoStore.copyToLocalStorage(pickedPhoto)
+            _uiState.value = _uiState.value.copy(editPhotoLocation = storedPhoto)
             photoStore.delete(uncommittedPrevious)
         }
     }
 
     fun confirmEdit() {
         val place = _uiState.value.editingPlace ?: return
-        val finalPhotoUri = _uiState.value.editPhotoUri
+        val finalPhotoLocation = _uiState.value.editPhotoLocation
         viewModelScope.launch {
             placeRepository.updatePlace(
                 place.copy(
                     label = _uiState.value.editLabel.takeIf { it.isNotBlank() },
-                    photoUri = finalPhotoUri,
+                    photoLocation = finalPhotoLocation,
                 )
             )
-            if (finalPhotoUri != place.photoUri) photoStore.delete(place.photoUri)
+            if (finalPhotoLocation != place.photoLocation) photoStore.delete(place.photoLocation)
         }
         clearEditDialogState()
     }
 
     fun dismissEditDialog() {
-        val original = _uiState.value.editingPlace?.photoUri
-        val uncommitted = _uiState.value.editPhotoUri.takeIf { it != original }
+        val original = _uiState.value.editingPlace?.photoLocation
+        val uncommitted = _uiState.value.editPhotoLocation.takeIf { it != original }
         if (uncommitted != null) {
             viewModelScope.launch { photoStore.delete(uncommitted) }
         }
@@ -123,7 +123,7 @@ class HomeEditViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             editingPlace = null,
             editLabel = "",
-            editPhotoUri = null,
+            editPhotoLocation = null,
             showDeleteConfirm = false,
         )
     }
@@ -138,7 +138,7 @@ class HomeEditViewModel @Inject constructor(
 
     fun confirmDeleteFromEditDialog() {
         val place = _uiState.value.editingPlace ?: return
-        val uncommitted = _uiState.value.editPhotoUri.takeIf { it != place.photoUri }
+        val uncommitted = _uiState.value.editPhotoLocation.takeIf { it != place.photoLocation }
         if (uncommitted != null) {
             viewModelScope.launch { photoStore.delete(uncommitted) }
         }
@@ -162,7 +162,7 @@ class HomeEditViewModel @Inject constructor(
             showAddDialog = true,
             addQuery = "",
             addLabel = "",
-            addPhotoUri = null,
+            addPhotoLocation = null,
             addSuggestions = emptyList(),
             selectedSuggestion = null,
             addError = null,
@@ -170,9 +170,9 @@ class HomeEditViewModel @Inject constructor(
     }
 
     fun dismissAddDialog() {
-        localSuggestJob?.cancel()
-        suggestJob?.cancel()
-        val staged = _uiState.value.addPhotoUri
+        localSuggestTask?.cancel()
+        suggestTask?.cancel()
+        val staged = _uiState.value.addPhotoLocation
         if (staged != null) {
             viewModelScope.launch { photoStore.delete(staged) }
         }
@@ -184,15 +184,15 @@ class HomeEditViewModel @Inject constructor(
             showAddDialog = false,
             addQuery = "",
             addLabel = "",
-            addPhotoUri = null,
+            addPhotoLocation = null,
             addSuggestions = emptyList(),
             selectedSuggestion = null,
             addError = null,
         )
     }
 
-    // Local GTFS cache (instant, offline) and the live API (debounced) run in parallel;
-    // each merges its results into whatever's already showing, deduplicated by an
+    // The downloaded timetable (instant, offline) and the live API (asked once typing pauses)
+    // run in parallel; each merges its results into whatever's already showing, duplicates removed by an
     // ASCII-only lowercase key so accented station names never collapse together.
     fun onQueryChanged(query: String) {
         _uiState.value = _uiState.value.copy(
@@ -201,24 +201,25 @@ class HomeEditViewModel @Inject constructor(
             selectedSuggestion = null,
             addError = null,
         )
-        localSuggestJob?.cancel()
-        suggestJob?.cancel()
+        localSuggestTask?.cancel()
+        suggestTask?.cancel()
         if (query.length >= 2) {
             _uiState.value = _uiState.value.copy(isAddSuggesting = true)
-            localSuggestJob = viewModelScope.launch {
+            localSuggestTask = viewModelScope.launch {
                 val local = localRouter.searchStopNames(query).map { SuggestionItem(it.name, it.lat, it.lng) }
                 _uiState.value = _uiState.value.copy(
                     addSuggestions = mergeSuggestions(local, _uiState.value.addSuggestions)
                 )
             }
-            suggestJob = viewModelScope.launch {
+            suggestTask = viewModelScope.launch {
                 delay(300)
                 runCatching { transportRepository.getLocations(query) }
                     .onSuccess { resp ->
                         val remote = resp.stations.take(5).mapNotNull { s ->
                             val name = s.name ?: return@mapNotNull null
-                            val lat = s.coordinate?.y ?: return@mapNotNull null
-                            val lng = s.coordinate?.x ?: return@mapNotNull null
+                            // The API's x is latitude, y is longitude.
+                            val lat = s.coordinate?.x ?: return@mapNotNull null
+                            val lng = s.coordinate?.y ?: return@mapNotNull null
                             SuggestionItem(name, lat, lng)
                         }
                         _uiState.value = _uiState.value.copy(
@@ -246,23 +247,23 @@ class HomeEditViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(addLabel = label)
     }
 
-    fun onPhotoSelected(uri: Uri?) {
-        val previous = _uiState.value.addPhotoUri
-        if (uri == null) {
-            _uiState.value = _uiState.value.copy(addPhotoUri = null)
+    fun onPhotoSelected(pickedPhoto: Uri?) {
+        val previous = _uiState.value.addPhotoLocation
+        if (pickedPhoto == null) {
+            _uiState.value = _uiState.value.copy(addPhotoLocation = null)
             viewModelScope.launch { photoStore.delete(previous) }
             return
         }
         viewModelScope.launch {
-            val localUri = photoStore.copyToLocalStorage(uri)
-            _uiState.value = _uiState.value.copy(addPhotoUri = localUri)
+            val storedPhoto = photoStore.copyToLocalStorage(pickedPhoto)
+            _uiState.value = _uiState.value.copy(addPhotoLocation = storedPhoto)
             photoStore.delete(previous)
         }
     }
 
     fun selectSuggestion(item: SuggestionItem) {
-        localSuggestJob?.cancel()
-        suggestJob?.cancel()
+        localSuggestTask?.cancel()
+        suggestTask?.cancel()
         _uiState.value = _uiState.value.copy(
             addQuery = item.name,
             addSuggestions = emptyList(),
@@ -286,12 +287,12 @@ class HomeEditViewModel @Inject constructor(
 
         val (gridX, gridY) = findFreeGridSlot(_uiState.value.places)
         viewModelScope.launch {
-            placeRepository.upsertPlace(
+            placeRepository.saveOrUpdatePlace(
                 name = item.name,
                 lat = item.lat,
                 lng = item.lng,
                 label = _uiState.value.addLabel.takeIf { it.isNotBlank() },
-                photoUri = _uiState.value.addPhotoUri,
+                photoLocation = _uiState.value.addPhotoLocation,
                 gridX = gridX,
                 gridY = gridY,
             )
@@ -300,10 +301,10 @@ class HomeEditViewModel @Inject constructor(
     }
 
     fun deletePlace(id: Long) {
-        val photoUri = _uiState.value.places.firstOrNull { it.id == id }?.photoUri
+        val photoLocation = _uiState.value.places.firstOrNull { it.id == id }?.photoLocation
         viewModelScope.launch {
             placeRepository.deletePlace(id)
-            photoStore.delete(photoUri)
+            photoStore.delete(photoLocation)
         }
     }
 }

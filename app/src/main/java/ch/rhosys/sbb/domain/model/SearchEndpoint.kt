@@ -24,8 +24,8 @@ sealed class SearchEndpoint {
     }
 
     companion object {
-        // Text-field placeholder for an unresolved GPS pick — recognized by search
-        // flows so it can be swapped for an actual CurrentLocation(lat, lng).
+        // Text-field placeholder for "use my GPS position" — search code recognises it
+        // and swaps in the actual position, CurrentLocation(lat, lng).
         const val CURRENT_LOCATION_LABEL = "Current location"
     }
 }

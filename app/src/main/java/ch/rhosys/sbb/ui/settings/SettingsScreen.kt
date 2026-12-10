@@ -47,9 +47,10 @@ import java.time.Instant
 import kotlin.math.roundToInt
 
 // Free API-token signup/management portal for opentransportdata.swiss (see todo.md, Todo 5).
-// The portal lists many unrelated products (OJP, SIRI, road traffic, ...) — subscribe to the
-// "GTFS-RT" API specifically; that's the one GtfsRtRefreshWorker authenticates against.
-private const val RT_TOKEN_SIGNUP_URL = "https://api-manager.opentransportdata.swiss/"
+// The portal lists many unrelated products (journey planner, other live-data formats, road
+// traffic, ...) — subscribe to the "GTFS-RT" (live delays) API specifically; that's the one
+// the live-delay background job signs in to.
+private const val LIVE_DELAY_TOKEN_SIGNUP_URL = "https://api-manager.opentransportdata.swiss/"
 
 // 0.5-5.0 km/h in 0.1 increments; 0.5-10.0 km/h in 0.1 increments. `steps` counts the
 // discrete positions *between* the two ends, so it's one less than the number of 0.1
@@ -209,8 +210,8 @@ fun SettingsScreen(
         SectionLabel("Real-time data")
 
         OutlinedTextField(
-            value = state.rtToken,
-            onValueChange = viewModel::setRtToken,
+            value = state.liveDelayToken,
+            onValueChange = viewModel::setLiveDelayToken,
             label = { Text("opentransportdata.swiss token") },
             placeholder = { Text("Paste your API token here") },
             visualTransformation = PasswordVisualTransformation(),
@@ -229,11 +230,11 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RtTokenStatus(
-                token = state.rtToken,
-                lastSuccessEpoch = state.rtLastSuccessEpoch,
-                lastErrorEpoch = state.rtLastErrorEpoch,
-                lastErrorMessage = state.rtLastErrorMessage,
+            LiveDelayTokenStatus(
+                token = state.liveDelayToken,
+                lastSuccessEpoch = state.liveDelayLastSuccessEpoch,
+                lastErrorEpoch = state.liveDelayLastErrorEpoch,
+                lastErrorMessage = state.liveDelayLastErrorMessage,
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -243,13 +244,13 @@ fun SettingsScreen(
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .clickable {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RT_TOKEN_SIGNUP_URL)))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LIVE_DELAY_TOKEN_SIGNUP_URL)))
                     },
             )
         }
         Text(
             "Required for live delays and service alerts. On the portal, subscribe to the " +
-                "\"GTFS-RT\" API — not OJP, SIRI, or the road-traffic APIs also listed there.",
+                "\"GTFS-RT\" API (that's the live-delay one) — not the other APIs listed there.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -299,7 +300,7 @@ fun SettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Background location", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        if (bgLocationGranted) "Granted — geofence clears journey on arrival"
+                        if (bgLocationGranted) "Granted — your journey ends by itself when you arrive"
                         else "Not granted — arrival time fallback active",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (bgLocationGranted) MaterialTheme.colorScheme.primary
@@ -364,7 +365,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun RtTokenStatus(
+private fun LiveDelayTokenStatus(
     token: String,
     lastSuccessEpoch: Long?,
     lastErrorEpoch: Long?,

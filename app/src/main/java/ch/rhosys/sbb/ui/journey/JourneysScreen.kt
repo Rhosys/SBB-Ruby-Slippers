@@ -159,7 +159,7 @@ private fun ActiveTab(state: JourneysUiState, viewModel: JourneysViewModel) {
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        if (state.rtAlerts.isNotEmpty()) {
+        if (state.liveAlerts.isNotEmpty()) {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -180,7 +180,7 @@ private fun ActiveTab(state: JourneysUiState, viewModel: JourneysViewModel) {
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
                         }
-                        state.rtAlerts.forEach { alert ->
+                        state.liveAlerts.forEach { alert ->
                             if (alert.headerText.isNotBlank()) {
                                 Text(
                                     alert.headerText,

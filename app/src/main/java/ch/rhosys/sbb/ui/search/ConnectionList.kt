@@ -1,19 +1,19 @@
 package ch.rhosys.sbb.ui.search
 
 import ch.rhosys.sbb.domain.model.Connection
-import ch.rhosys.sbb.domain.model.paretoOptimal
+import ch.rhosys.sbb.domain.model.keepUnbeaten
 import java.time.Instant
 
 /**
  * [current] plus whatever in [found] isn't already shown, sorted by departure. Rows are
- * keyed by [Connection.stableKey], so connections added above the visible ones don't move
+ * identified by [Connection.stableKey], so connections added above the visible ones don't move
  * what's on screen. Anything another connection beats on every criterion is dropped —
  * see JourneyCriteria for the rule — including a shown one a new page turns out to beat.
  */
 internal fun mergeConnections(current: List<Connection>, found: List<Connection>): List<Connection> =
     (current + found)
         .distinctBy { it.stableKey }
-        .paretoOptimal { it.criteria }
+        .keepUnbeaten { it.criteria }
         .sortedBy { it.departure.scheduledTime }
 
 /** How many of [merged] weren't in [current] — zero means a page brought nothing new. */

@@ -14,7 +14,7 @@ sealed class Screen(val route: String) {
 }
 
 /**
- * A bottom-nav tab. Each tab is its own nested nav graph, so its back stack is saved and
+ * A bottom-nav tab. Each tab keeps its own screen history (what Back returns to), so it's saved and
  * restored independently of the others — one tab's screens never sit on another's stack.
  */
 enum class Tab(val root: Screen) {

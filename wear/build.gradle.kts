@@ -10,7 +10,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // Same package name and signing key as the phone app: the Wearable Data Layer
+        // Same package name and signing key as the phone app: phone↔watch sync (Wearable Data Layer)
         // only delivers data and messages between apps that share both.
         applicationId = "ch.rhosys.sbb"
         minSdk = 26

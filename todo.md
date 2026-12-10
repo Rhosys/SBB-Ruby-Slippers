@@ -2,6 +2,37 @@
 
 ## Infrastructure Todos (require out-of-repo work)
 
+## Terms used here
+
+- **GTFS** — the standard file format public-transport operators publish timetables in (stops, trips, times). "The feed" = the downloaded timetable.
+- **GTFS-RT** — the live add-on to GTFS: delays, cancellations and alerts, refreshed every ~30 s. Shortened to RT.
+- **protobuf** — Google's compact binary data format; GTFS-RT comes in it.
+- **RAPTOR** — the standard algorithm for finding journeys in a timetable. It works in rounds: round 1 = no changes, round 2 = one change, and so on.
+- **OJP** — Open Journey Planner, the Swiss journey-planner API. Only its fares endpoint matters to us.
+- **SIRI** — another European live-transport-data format (PT/ET/SX are its sub-feeds); not used.
+- **B2P** — SBB's ticket-selling API for partners.
+- **CKAN** — an open-data catalogue tool; not used.
+- **WGS84** — the standard GPS coordinate system (latitude/longitude).
+- **OIDC** — a standard that lets the CI job prove who it is to AWS/Google without a stored password.
+- **WIF** — Workload Identity Federation: Google Cloud's way of trusting the CI job via OIDC.
+- **GCP** — Google Cloud.
+- **SA** — service account, a non-human cloud identity.
+- **CEL** — Google Cloud's language for conditions in permission rules.
+- **KMS** — AWS's key service; encrypts/decrypts the signing key.
+- **PKCS12** — a standard file format for storing a signing key and its certificate.
+- **SDK** — here, the Android toolkit: compiler, emulator and system images.
+- **AAB** — Android App Bundle, the file uploaded to the Play Store.
+- **APK** — the file that installs an app directly on a phone.
+- **R8** — the tool that shrinks the release build by removing unused code; it can wrongly remove code that is used.
+- **Hilt** — the library that wires the app's parts together (gives each part the objects it needs).
+- **Retrofit** — the library that makes the HTTP calls to the API.
+- **DataStore** — Android's library for storing small settings.
+- **WorkManager** — Android's scheduler for background jobs that must run even if the app is closed.
+- **Glance** — Android's library for home-screen widgets.
+- **Flow** — a value that keeps updating over time, which screens subscribe to.
+- **DTO** — a data shape copied straight from the API's JSON.
+- **Swiss terms** — HB = Hauptbahnhof (main station); IC/IR = InterCity/InterRegio trains; S8 etc. = S-Bahn suburban lines; GA = the Swiss all-network travel pass; Fahrplanwechsel = the yearly timetable change in December.
+
 These cannot be completed from within this repository. They require access to
 `_rhosys-apps-infra`, the `_tools` repo, AWS, GCP Console, and Google Play Console.
 
@@ -55,13 +86,13 @@ The portal hosts many unrelated products (OJP 1.0/2.0, OJP Fare, SIRI-PT/ET/SX, 
 Formation Service, road-traffic counters/lights, CKAN, ...) and issues a separate
 token per product you subscribe to — but **for now, this app only needs one**:
 subscribe an app profile to the **`GTFS-RT`** product. That's the one whose key
-authenticates `GtfsRtRefreshWorker`'s requests. Nothing else the app calls today sits
+authenticates `LiveDelayRefreshWorker`'s requests. Nothing else the app calls today sits
 behind this portal's auth: the GTFS static download (`GtfsImportWorker`) is an
 unauthenticated public link, and `transport.opendata.ch` (connections/stationboard/
 location search) is a separate, unrelated, no-auth API.
 
-The app-side wiring for this is already done — `UserPreferencesRepository.rtToken`,
-the token-entry field in `SettingsScreen`, and `GtfsRtRefreshWorker` reading the
+The app-side wiring for this is already done — `UserPreferencesRepository.liveDelayToken`,
+the token-entry field in `SettingsScreen`, and `LiveDelayRefreshWorker` reading the
 token live via Hilt injection (not `WorkManager inputData`) all exist. What's left is
 purely the out-of-repo action: actually registering, subscribing to `GTFS-RT`, and
 pasting the resulting token into Settings.
@@ -149,8 +180,8 @@ And update the two worker constants:
 // GtfsImportWorker
 private const val GTFS_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/static.zip"
 
-// GtfsRtRefreshWorker
-private const val RT_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/realtime.pb"
+// LiveDelayRefreshWorker
+private const val LIVE_DELAY_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/realtime.pb"
 ```
 
 ---
@@ -159,7 +190,7 @@ private const val RT_FEED_URL = "https://api.rhosys.ch/sbb/v1/gtfs/realtime.pb"
 
 All endpoints return JSON except the GTFS feeds (binary/ZIP).  The Android app
 uses Retrofit + kotlinx-serialization; field names must match the DTOs in
-`data/remote/dto/TransportDtos.kt` exactly.
+`data/remote/json/TransportJson.kt` exactly.
 
 ---
 
@@ -173,7 +204,7 @@ Proxy to `transport.opendata.ch/v1/connections`.
 | `to` | string | — | Station name or GTFS `stop_id` |
 | `limit` | int | 4 | Max connections to return |
 
-**Response** (`ConnectionsResponseDto`):
+**Response** (`ConnectionsResponseJson`):
 ```json
 {
   "connections": [
@@ -241,7 +272,7 @@ Proxy to `transport.opendata.ch/v1/stationboard`.
 | `station` | string | — |
 | `limit` | int | 10 |
 
-**Response** (`StationboardResponseDto`):
+**Response** (`StationboardResponseJson`):
 ```json
 {
   "station": { "id": "8503000", "name": "Zürich HB",
@@ -284,7 +315,7 @@ Proxy to `transport.opendata.ch/v1/locations`.  Accepts either:
 - `?query=<name>` — station/stop name search
 - `?x=<longitude>&y=<latitude>` — reverse geocode (WGS-84, decimal degrees)
 
-**Response** (`LocationsResponseDto`):
+**Response** (`LocationsResponseJson`):
 ```json
 {
   "stations": [
@@ -335,9 +366,9 @@ Serve the current GTFS-RT `FeedMessage` as a raw protobuf binary.
   backend caches and fans out to all clients so only one upstream request fires per
   30 s window regardless of concurrent Android clients).
 
-**GtfsRtRefreshWorker** (`worker/GtfsRtRefreshWorker.kt`) calls this URL every 15 min
-(background) and the `GtfsRtDecoder` in the app parses the protobuf binary directly.
-Update `RT_FEED_URL` as shown at the top of this section.
+**LiveDelayRefreshWorker** (`worker/LiveDelayRefreshWorker.kt`) calls this URL every 15 min
+(background) and the `LiveDelayFeedDecoder` in the app parses the protobuf binary directly.
+Update `LIVE_DELAY_FEED_URL` as shown at the top of this section.
 
 The feed contains two message types the app decodes:
 - `TripUpdate` (field 5 in `FeedEntity`) — per-stop departure/arrival delays in seconds
@@ -415,13 +446,13 @@ B2P in-app purchase is not yet wired up.
 URI sketch: `sbb://journey?from=<id>&to=<id>&date=<ISO>&via=<id>` (spec TBD).
 
 ### 🔲 RT per-leg delay overlays
-`GtfsRtStore` is wired into `JourneysViewModel` for service-alert banners, but
+`LiveDelayStore` is wired into `JourneysViewModel` for service-alert banners, but
 per-leg delay overlays (**"+X min"** in red on individual stops in `TripReviewScreen`
 and the active-journey card in `JourneysScreen`) are not yet shown.
 
 Requires: `stationId` on `Stop` objects from the remote API path (already present
 on locally-routed stops from GTFS data). Once stationIds are populated for API
-connections, look up the delay from `GtfsRtStore.delayFor(stationId, tripId)` and
+connections, look up the delay from `LiveDelayStore.delayFor(stationId, tripId)` and
 render the delta inline with each stop row.
 
 ### 🔲 Sector/platform recommendations

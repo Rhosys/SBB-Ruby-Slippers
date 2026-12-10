@@ -34,9 +34,9 @@ android {
         release {
             // isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Sign release with the shared debug key so the minified variant is
+            // Sign release with the shared debug key so the shrunk release build is
             // installable on a local emulator (npm run start:release) to catch
-            // R8 stripping crashes before they reach CI. The Play Store upload is
+            // crashes caused by the release shrinker (R8) removing code still needed, before they reach CI. The Play Store upload is
             // signed separately — this config does not affect the published artifact.
             signingConfig = signingConfigs.getByName("sharedDebug")
         }
@@ -50,8 +50,8 @@ android {
 
     testOptions {
         unitTests {
-            // Lets Robolectric-backed unit tests resolve app resources/themes
-            // (needed for Compose UI assertions run on the JVM, no emulator).
+            // Lets the UI tests that run on a stand-in Android system (Robolectric) see app
+            // resources/themes (needed for checking screens without an emulator).
             isIncludeAndroidResources = true
         }
     }
@@ -93,12 +93,12 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.posthog.android)
 
-    // Room — local database (places, saved routes, history)
+    // Room — Android's on-device database library (places, saved routes, history)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // WorkManager — calendar sync + journey monitoring
+    // WorkManager — Android's scheduler for background jobs (calendar sync + journey monitoring)
     implementation(libs.work.runtime.ktx)
     implementation(libs.hilt.work)
     ksp(libs.hilt.ext.compiler)
@@ -106,7 +106,7 @@ dependencies {
     // Location — GPS for multi-origin origin resolution
     implementation(libs.play.services.location)
 
-    // Glance — home-screen widget
+    // Glance — Android's library for home-screen widgets
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
 
@@ -132,7 +132,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kotlinx.serialization.json)
 
-    // Compose component tests, run as JVM unit tests via Robolectric (no emulator).
+    // Screen tests, run as ordinary unit tests on a stand-in Android system (Robolectric), no emulator.
     testImplementation(platform(libs.compose.bom))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test.ext:junit:1.2.1")

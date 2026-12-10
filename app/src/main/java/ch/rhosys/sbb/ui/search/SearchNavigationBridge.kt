@@ -14,7 +14,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class SearchNavigationBridge @Inject constructor() {
-    data class Request(val from: String, val to: String, val nonce: Long = System.nanoTime())
+    data class Request(val from: String, val to: String, val requestId: Long = System.nanoTime())
 
     private val _pending = MutableStateFlow<Request?>(null)
     val pending: StateFlow<Request?> = _pending.asStateFlow()

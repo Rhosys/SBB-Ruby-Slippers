@@ -2,10 +2,10 @@ package ch.rhosys.sbb.data.local.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
-import ch.rhosys.sbb.data.local.db.dao.PlaceDao
-import ch.rhosys.sbb.data.local.db.dao.RecurringRouteDao
-import ch.rhosys.sbb.data.local.db.dao.SavedRouteDao
-import ch.rhosys.sbb.data.local.db.dao.TripHistoryDao
+import ch.rhosys.sbb.data.local.db.queries.PlaceQueries
+import ch.rhosys.sbb.data.local.db.queries.RecurringRouteQueries
+import ch.rhosys.sbb.data.local.db.queries.SavedRouteQueries
+import ch.rhosys.sbb.data.local.db.queries.TripHistoryQueries
 import ch.rhosys.sbb.data.local.db.entity.PlaceEntity
 import ch.rhosys.sbb.data.local.db.entity.RecurringRouteEntity
 import ch.rhosys.sbb.data.local.db.entity.SavedRouteEntity
@@ -18,12 +18,12 @@ import ch.rhosys.sbb.data.local.db.entity.TripHistoryEntity
         RecurringRouteEntity::class,
         TripHistoryEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun placeDao(): PlaceDao
-    abstract fun savedRouteDao(): SavedRouteDao
-    abstract fun recurringRouteDao(): RecurringRouteDao
-    abstract fun tripHistoryDao(): TripHistoryDao
+    abstract fun placeQueries(): PlaceQueries
+    abstract fun savedRouteQueries(): SavedRouteQueries
+    abstract fun recurringRouteQueries(): RecurringRouteQueries
+    abstract fun tripHistoryQueries(): TripHistoryQueries
 }

@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// What each tab ends up showing for each navigation call. The graph has AppNavHost's shape
+// What each tab ends up showing for each navigation call. The screen map has AppNavHost's shape
 // (one nested graph per tab) with placeholder screens, so only back-stack behaviour is tested.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], application = android.app.Application::class)

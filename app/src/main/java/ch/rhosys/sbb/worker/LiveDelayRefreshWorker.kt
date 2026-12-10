@@ -11,8 +11,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import ch.rhosys.sbb.data.local.preferences.UserPreferencesRepository
-import ch.rhosys.sbb.data.local.routing.rt.GtfsRtDecoder
-import ch.rhosys.sbb.data.local.routing.rt.GtfsRtStore
+import ch.rhosys.sbb.data.local.routing.live.LiveDelayFeedDecoder
+import ch.rhosys.sbb.data.local.routing.live.LiveDelayStore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
@@ -21,24 +21,24 @@ import okhttp3.Request
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
-// GTFS-RT feed from opentransportdata.swiss — requires a free API token.
+// Live-delay feed (GTFS-RT) from opentransportdata.swiss — requires a free API token.
 // Enter the token in Settings → Real-time data. Worker skips silently if no token is configured.
-private const val RT_FEED_URL = "https://api.opentransportdata.swiss/gtfs-rt-datasets/resource/gtfs-rt.pb"
+private const val LIVE_DELAY_FEED_URL = "https://api.opentransportdata.swiss/gtfs-rt-datasets/resource/gtfs-rt.pb"
 
 private const val REFRESH_INTERVAL_MINUTES = 15L
 
 @HiltWorker
-class GtfsRtRefreshWorker @AssistedInject constructor(
+class LiveDelayRefreshWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val okHttpClient: OkHttpClient,
-    private val rtStore: GtfsRtStore,
+    private val liveDelayStore: LiveDelayStore,
     private val prefs: UserPreferencesRepository,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val url = inputData.getString(KEY_URL) ?: RT_FEED_URL
-        val token = prefs.rtToken.first()
+        val url = inputData.getString(KEY_URL) ?: LIVE_DELAY_FEED_URL
+        val token = prefs.liveDelayToken.first()
 
         if (token.isBlank()) return Result.success()
 
@@ -46,17 +46,17 @@ class GtfsRtRefreshWorker @AssistedInject constructor(
             fetchFeed(url, token)
         } catch (e: Exception) {
             if (runAttemptCount < 3) return Result.retry()
-            prefs.recordRtError(Instant.now().epochSecond, e.message ?: "Feed download failed")
+            prefs.recordLiveDelayError(Instant.now().epochSecond, e.message ?: "Feed download failed")
             return Result.failure()
         }
 
         return try {
-            val (updates, alerts) = GtfsRtDecoder().decode(bytes)
-            rtStore.update(updates, alerts)
-            prefs.recordRtSuccess(Instant.now().epochSecond)
+            val (updates, alerts) = LiveDelayFeedDecoder().decode(bytes)
+            liveDelayStore.update(updates, alerts)
+            prefs.recordLiveDelaySuccess(Instant.now().epochSecond)
             Result.success()
         } catch (e: Exception) {
-            prefs.recordRtError(Instant.now().epochSecond, e.message ?: "Failed to decode feed")
+            prefs.recordLiveDelayError(Instant.now().epochSecond, e.message ?: "Couldn't read the live-delay download")
             Result.failure()
         }
     }
@@ -67,7 +67,7 @@ class GtfsRtRefreshWorker @AssistedInject constructor(
             .header("Authorization", "Bearer $token")
             .build()
         val response = okHttpClient.newCall(req).execute()
-        check(response.isSuccessful) { "RT feed download failed: ${response.code}" }
+        check(response.isSuccessful) { "Live-delay download failed (HTTP ${response.code})" }
         return response.body!!.bytes()
     }
 
@@ -76,7 +76,7 @@ class GtfsRtRefreshWorker @AssistedInject constructor(
         const val KEY_URL = "rt_feed_url"
 
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<GtfsRtRefreshWorker>(
+            val request = PeriodicWorkRequestBuilder<LiveDelayRefreshWorker>(
                 REFRESH_INTERVAL_MINUTES, TimeUnit.MINUTES,
             )
                 .setConstraints(
@@ -100,7 +100,7 @@ class GtfsRtRefreshWorker @AssistedInject constructor(
         // Runs an immediate one-off refresh, e.g. right after the user saves a new token,
         // so the Settings status line doesn't sit on stale state until the next periodic tick.
         fun triggerOnce(context: Context) {
-            val request = OneTimeWorkRequestBuilder<GtfsRtRefreshWorker>()
+            val request = OneTimeWorkRequestBuilder<LiveDelayRefreshWorker>()
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)

@@ -45,7 +45,7 @@ import androidx.compose.ui.window.PopupProperties
 private val SUGGESTIONS_BOX_MAX_HEIGHT = 224.dp
 
 /**
- * A station/place text field with debounced autocomplete suggestions and an
+ * A station/place text field with suggestions fetched once typing pauses and an
  * optional "use nearest stop" GPS button.
  *
  * The suggestion list renders in a [Popup] anchored below the field so it

@@ -1,4 +1,4 @@
-package ch.rhosys.sbb.data.local.db.dao
+package ch.rhosys.sbb.data.local.db.queries
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -9,7 +9,7 @@ import ch.rhosys.sbb.data.local.db.entity.RecurringRouteEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface RecurringRouteDao {
+interface RecurringRouteQueries {
     @Query("SELECT * FROM recurring_routes ORDER BY label ASC")
     fun getAllRecurringRoutes(): Flow<List<RecurringRouteEntity>>
 

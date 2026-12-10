@@ -131,7 +131,7 @@ private fun StopMapContent(
 
     val mapView = remember {
         MapLibre.getInstance(context.applicationContext)
-        // TextureView rendering so the Compose controls layered on top composite cleanly.
+        // Draws the map into an ordinary view layer (TextureView) so the app's own buttons on top display cleanly.
         val options = MapLibreMapOptions.createFromAttributes(context).textureMode(true)
         MapView(context, options).apply {
             onCreate(null)

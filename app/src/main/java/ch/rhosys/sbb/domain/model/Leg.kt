@@ -14,7 +14,7 @@ sealed class Leg {
         // How late we plan for this leg to arrive — what transfer slack and the arrival
         // used to rank connections (JourneyCriteria) are measured against. Defaults to the
         // real-time arrival delay when one is known (API results); the local router sets it
-        // from its ExpectedDelayProvider, which is where a live GTFS-RT or historical delay
+        // from its ExpectedDelayProvider, which is where a live (GTFS-RT feed) or historical delay
         // model plugs in.
         val expectedDelayMinutes: Int = arrival.delayMinutes,
     ) : Leg()

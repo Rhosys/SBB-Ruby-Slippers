@@ -50,7 +50,7 @@ class GtfsImportWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val url = inputData.getString(KEY_URL) ?: GTFS_FEED_URL
         val requestBuilder = Request.Builder().url(url)
-        if (store.hasCurrentFormat()) store.lastEtag()?.let { requestBuilder.header("If-None-Match", it) }
+        if (store.hasCurrentFormat()) store.lastVersionTag()?.let { requestBuilder.header("If-None-Match", it) }
 
         val response = try {
             okHttpClient.newCall(requestBuilder.build()).execute()
@@ -68,7 +68,7 @@ class GtfsImportWorker @AssistedInject constructor(
             return if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
 
-        val newEtag = response.header("ETag")
+        val newVersionTag = response.header("ETag")
 
         val files = try {
             response.body!!.use { body ->
@@ -85,7 +85,7 @@ class GtfsImportWorker @AssistedInject constructor(
         }
 
         store.write(parsed)
-        if (newEtag != null) store.writeEtag(newEtag)
+        if (newVersionTag != null) store.writeVersionTag(newVersionTag)
         store.writeUrl(url)
         localRepo.invalidate()
         scheduleFahrplanwechsel(applicationContext)
@@ -166,9 +166,9 @@ class GtfsImportWorker @AssistedInject constructor(
             scheduleImmediateIfStale(context)
         }
 
-        // On startup: if we are 0–3 days after a Fahrplanwechsel and the stored data
-        // pre-dates that switch, enqueue an immediate check. The ETag is always sent —
-        // the server returns 304 if the feed hasn't changed yet, 200 with new data if it has.
+        // On startup: if we are 0–3 days after the yearly timetable change (Fahrplanwechsel)
+        // and the stored data pre-dates it, queue an immediate check. The download's version
+        // tag (ETag) is always sent — the server answers "not changed" (304) or sends the new data.
         fun scheduleImmediateIfStale(context: Context) {
             val today = LocalDate.now(SWISS_ZONE)
             val thisYearSwitch = fahrplanwechselDate(today.year)

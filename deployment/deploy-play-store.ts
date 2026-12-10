@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
- * deploy-play-store — uploads the signed phone AAB to the Google Play Internal Testing track,
- * and the Wear OS AAB (same package name) to the Wear OS form factor's internal track (wear:internal).
+ * deploy-play-store — uploads the signed phone bundle (AAB, Android App Bundle) to the Google Play Internal Testing track,
+ * and the Wear OS bundle (same package name) to the Wear OS form factor's internal track (wear:internal).
  *
  * Release name is derived from the VERSION environment variable or defaults to the versionName
  * in app/build.gradle.kts.
@@ -76,7 +76,7 @@ function usedVersionCode(err: unknown): number | null {
 /**
  * Play rejected the upload because the version code exists. Re-running a job (e.g. after the
  * phone release landed but the watch upload failed) is expected to hit this, so it is fine only
- * when Play's copy is byte-identical to the local AAB; anything else is a real conflict.
+ * when Play's copy is byte-identical to the local bundle; anything else is a real conflict.
  */
 async function resolveExistingBundle(
   client: PublisherClient,

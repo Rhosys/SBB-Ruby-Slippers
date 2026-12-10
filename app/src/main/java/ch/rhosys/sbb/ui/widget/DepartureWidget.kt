@@ -27,7 +27,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import kotlinx.coroutines.flow.first
 
-// Single DataStore instance for widget data — written by JourneyWidgetSyncer
+// Single settings file (DataStore) for widget data — written by JourneyWidgetSyncer
 internal val Context.widgetDataStore: DataStore<Preferences> by preferencesDataStore(name = "widget_prefs")
 
 val WIDGET_MODE        = stringPreferencesKey("widget_mode")         // "active" | "scorer"

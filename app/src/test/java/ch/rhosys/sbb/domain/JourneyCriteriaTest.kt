@@ -5,7 +5,7 @@ import ch.rhosys.sbb.domain.model.Connection
 import ch.rhosys.sbb.domain.model.JourneyCriteria
 import ch.rhosys.sbb.domain.model.Leg
 import ch.rhosys.sbb.domain.model.Stop
-import ch.rhosys.sbb.domain.model.paretoOptimal
+import ch.rhosys.sbb.domain.model.keepUnbeaten
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,10 +66,10 @@ class JourneyCriteriaTest {
     }
 
     @Test
-    fun `paretoOptimal drops only dominated connections`() {
+    fun `keepUnbeaten drops only dominated connections`() {
         val direct = connection(leg(0, 60, "D"))
         val faster = connection(leg(10, 20, "A"), leg(25, 55, "C"))
         val detour = connection(leg(-10, 20, "B"), leg(25, 55, "C"))  // leaves earlier, same arrival, same changes
-        assertEquals(listOf(direct, faster), listOf(direct, faster, detour).paretoOptimal { it.criteria })
+        assertEquals(listOf(direct, faster), listOf(direct, faster, detour).keepUnbeaten { it.criteria })
     }
 }

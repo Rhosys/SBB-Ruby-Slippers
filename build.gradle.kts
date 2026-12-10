@@ -11,7 +11,7 @@ plugins {
 // One version for both apps, from -PversionName (e.g. "1.0.42") and -PbuildNumber (the CI
 // pipeline number). Play needs a unique version code per uploaded bundle across the whole
 // app, so each device type gets its own (Google's recommended segmented layout, minus the
-// SDK prefix):  major · minor (2 digits) · build number (5 digits) · device (1 digit).
+// Android-toolkit prefix):  major · minor (2 digits) · build number (5 digits) · device (1 digit).
 // 1.0 build 42 → phone 100000420, watch 100000421. Play's ceiling (2 100 000 000) allows
 // majors up to 20.
 val appVersionName = (findProperty("versionName") as? String) ?: "1.0.0"

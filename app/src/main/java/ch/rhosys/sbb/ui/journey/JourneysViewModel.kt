@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.rhosys.sbb.data.local.location.LocationProvider
 import ch.rhosys.sbb.data.local.preferences.UserPreferencesRepository
-import ch.rhosys.sbb.data.local.routing.rt.GtfsRtStore
-import ch.rhosys.sbb.data.local.routing.rt.RtAlert
+import ch.rhosys.sbb.data.local.routing.live.LiveDelayStore
+import ch.rhosys.sbb.data.local.routing.live.LiveAlert
 import ch.rhosys.sbb.domain.RouteRepository
 import ch.rhosys.sbb.domain.TransportRepository
 import ch.rhosys.sbb.domain.model.Connection
@@ -38,7 +38,7 @@ data class JourneysUiState(
     val selectedTab: JourneysTab = JourneysTab.ACTIVE,
     // Active tab
     val activeConnection: Connection? = null,
-    val rtAlerts: List<RtAlert> = emptyList(),
+    val liveAlerts: List<LiveAlert> = emptyList(),
     val switchPrompt: SwitchPrompt? = null,
     val isRestoring: Boolean = false,
     // Past tab
@@ -56,7 +56,7 @@ class JourneysViewModel @Inject constructor(
     private val journeyStateHolder: JourneyStateHolder,
     private val transportRepository: TransportRepository,
     private val prefs: UserPreferencesRepository,
-    private val rtStore: GtfsRtStore,
+    private val liveDelayStore: LiveDelayStore,
     private val routeRepository: RouteRepository,
     private val tripReviewHolder: TripReviewHolder,
     private val locationProvider: LocationProvider,
@@ -69,8 +69,8 @@ class JourneysViewModel @Inject constructor(
     )
     val uiState: StateFlow<JourneysUiState> = _uiState
 
-    // One-shot navigation signal collected by the screen — resolving a saved/recurring
-    // route into a connection is async, so this fires only once that has succeeded.
+    // One-time "go to trip review" signal for the screen — turning a saved/recurring route
+    // into a connection takes a moment, so this fires only once that has succeeded.
     private val _navigateToTripReview = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val navigateToTripReview: SharedFlow<Unit> = _navigateToTripReview
 
@@ -80,14 +80,14 @@ class JourneysViewModel @Inject constructor(
         }
         observeActiveJourney()
         startPolling()
-        observeRtAlerts()
+        observeLiveAlerts()
         observePastAndPlanned()
         viewModelScope.launch { routeRepository.pruneExpiredBrowsedTrips() }
     }
 
     // Reflects the active journey as it changes, rather than only reading it once at
     // construction time — a journey locked in elsewhere (e.g. the trip review screen)
-    // must show up here even if this ViewModel already existed when that happened.
+    // must show up here even if this screen's state already existed when that happened.
     private fun observeActiveJourney() {
         viewModelScope.launch {
             journeyStateHolder.activeJourney.collect { journey ->
@@ -183,12 +183,12 @@ class JourneysViewModel @Inject constructor(
         }
     }
 
-    private fun observeRtAlerts() {
+    private fun observeLiveAlerts() {
         viewModelScope.launch {
-            rtStore.alerts.collect { allAlerts ->
+            liveDelayStore.alerts.collect { allAlerts ->
                 val connection = journeyStateHolder.activeJourney.value?.connection
                 _uiState.value = _uiState.value.copy(
-                    rtAlerts = if (connection == null || allAlerts.isEmpty()) {
+                    liveAlerts = if (connection == null || allAlerts.isEmpty()) {
                         emptyList()
                     } else {
                         val stopIds = connection.legs

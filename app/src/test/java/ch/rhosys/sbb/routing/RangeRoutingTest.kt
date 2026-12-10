@@ -84,7 +84,7 @@ class RangeRoutingTest {
     fun `riding one stop the wrong way and walking back is eliminated`() = runTest {
         // Bus B: Home 07:50 → Detour 07:53. Walk Detour → Home 3 min. Train S1 Home 08:00 → Work.
         // "Bus to Detour, walk back, take S1" leaves earlier and arrives no sooner than just
-        // taking S1 — dominated.
+        // taking S1 — beaten on every criterion.
         val network = GtfsNetworkBuilder()
             .addStop(0, "Home", 47.0, 8.0)
             .addStop(1, "Hub", 47.01, 8.01)

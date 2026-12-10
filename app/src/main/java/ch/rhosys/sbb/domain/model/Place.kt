@@ -7,7 +7,7 @@ data class Place(
     val lng: Double,
     val sortOrder: Int = 0,
     val label: String? = null,
-    val photoUri: String? = null,
+    val photoLocation: String? = null,
     // Position/size on the home-screen tile grid, in grid cell units (see
     // ui/common/PlaceGrid.kt for the shared column count and collision math).
     val gridX: Int = 0,
