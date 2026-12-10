@@ -49,8 +49,9 @@ class CalendarSyncer @Inject constructor(
 
                 val resolved = locations.firstOrNull() ?: continue
                 val name = resolved.name ?: continue
-                val lat = resolved.coordinate?.y ?: continue
-                val lng = resolved.coordinate?.x ?: continue
+                // The API's x is latitude, y is longitude.
+                val lat = resolved.coordinate?.x ?: continue
+                val lng = resolved.coordinate?.y ?: continue
 
                 routeRepository.saveOrUpdateCalendarRoute(
                     calendarEventId = event.id,

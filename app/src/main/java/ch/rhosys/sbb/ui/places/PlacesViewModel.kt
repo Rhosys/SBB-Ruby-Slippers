@@ -217,8 +217,9 @@ class HomeEditViewModel @Inject constructor(
                     .onSuccess { resp ->
                         val remote = resp.stations.take(5).mapNotNull { s ->
                             val name = s.name ?: return@mapNotNull null
-                            val lat = s.coordinate?.y ?: return@mapNotNull null
-                            val lng = s.coordinate?.x ?: return@mapNotNull null
+                            // The API's x is latitude, y is longitude.
+                            val lat = s.coordinate?.x ?: return@mapNotNull null
+                            val lng = s.coordinate?.y ?: return@mapNotNull null
                             SuggestionItem(name, lat, lng)
                         }
                         _uiState.value = _uiState.value.copy(

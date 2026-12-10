@@ -37,10 +37,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private val SWISS_ZONE = ZoneId.of("Europe/Zurich")
-// Every stop within 1 km is searched from at once, each with its own walk; only when there's
-// none does the search reach out to 2 km. Nothing within 2 km doesn't happen in Switzerland —
-// it means the position or the downloaded timetable is wrong, so it's reported, not widened.
-internal val STOP_SEARCH_RADII_METERS = listOf(1_000.0, 2_000.0)
+// Every stop within 500 m is searched from at once, each with its own walk; only when there's
+// none does the search reach out to 1 km, then 2 km. Nothing within 2 km doesn't happen in
+// Switzerland — it means the position or the timetable is wrong, so it's reported, not widened.
+// The live-API search (no downloaded timetable) uses the same radii to choose its one stop.
+val STOP_SEARCH_RADII_METERS = listOf(500.0, 1_000.0, 2_000.0)
+
+// "500 m", "1 km", "2 km"
+fun radiusLabel(meters: Double): String = if (meters < 1_000) "${meters.toInt()} m" else "${(meters / 1_000).toInt()} km"
 // Paging (see pageConnections): at most this many connections per page…
 const val PAGE_MAX_RESULTS = 10
 // …found no further than this from the edge of the list.
@@ -321,7 +325,7 @@ class LocalTransportRepository @Inject constructor(
         }
         fun stops(label: String, list: List<StopChoice>) {
             val radius = list.firstOrNull()?.radiusMeters
-            appendLine("$label: ${list.size} stop(s)" + (radius?.let { " within ${(it / 1000).toInt()} km" } ?: " by name"))
+            appendLine("$label: ${list.size} stop(s)" + (radius?.let { " within ${radiusLabel(it)}" } ?: " by name"))
             list.take(15).forEach { c ->
                 val walk = c.walkSeconds(paceMetersPerSecond)
                 appendLine("  • ${c.stop.name} [#${c.stop.id}]" +

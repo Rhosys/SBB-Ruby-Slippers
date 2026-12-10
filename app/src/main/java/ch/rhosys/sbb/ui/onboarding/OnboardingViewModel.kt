@@ -55,8 +55,9 @@ class OnboardingViewModel @Inject constructor(
                         _uiState.value = _uiState.value.copy(
                             homeSuggestions = resp.stations.take(5).mapNotNull { s ->
                                 val stationName = s.name ?: return@mapNotNull null
-                                val lat = s.coordinate?.y ?: return@mapNotNull null
-                                val lng = s.coordinate?.x ?: return@mapNotNull null
+                                // The API's x is latitude, y is longitude.
+                                val lat = s.coordinate?.x ?: return@mapNotNull null
+                                val lng = s.coordinate?.y ?: return@mapNotNull null
                                 PlaceSuggestion(stationName, lat, lng)
                             }
                         )
@@ -83,10 +84,11 @@ class OnboardingViewModel @Inject constructor(
             val nearest = location?.let {
                 runCatching {
                     transportRepository.getLocationsByCoordinate(it.first, it.second)
-                }.getOrNull()?.stations?.firstOrNull()
+                }.getOrNull()?.stations?.firstOrNull { s -> s.id != null } // skip street addresses
             }
-            val lat = nearest?.coordinate?.y
-            val lng = nearest?.coordinate?.x
+            // The API's x is latitude, y is longitude.
+            val lat = nearest?.coordinate?.x
+            val lng = nearest?.coordinate?.y
             _uiState.value = if (nearest?.name != null && lat != null && lng != null) {
                 _uiState.value.copy(
                     isLocatingHome = false,

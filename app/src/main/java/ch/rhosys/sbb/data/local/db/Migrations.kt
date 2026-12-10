@@ -88,4 +88,25 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+// Repairs positions saved with latitude and longitude swapped: the onboarding home search,
+// "use nearest stop" and calendar sync read transport.opendata.ch's x as longitude, but it is
+// latitude. Switzerland spans latitude 45.8–47.9 and longitude 5.9–10.5, so a stored
+// "latitude" in the longitude range paired with a "longitude" in the latitude range can only be
+// a swapped pair. (SQLite reads the old values on the right of SET, so this swaps.)
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        listOf(
+            Triple("places", "lat", "lng"),
+            Triple("saved_routes", "destinationLat", "destinationLng"),
+            Triple("recurring_routes", "destinationLat", "destinationLng"),
+            Triple("trip_history", "toLat", "toLng"),
+        ).forEach { (table, lat, lng) ->
+            db.execSQL(
+                "UPDATE $table SET $lat = $lng, $lng = $lat " +
+                    "WHERE $lat BETWEEN 5.5 AND 11.0 AND $lng BETWEEN 45.5 AND 48.5",
+            )
+        }
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)

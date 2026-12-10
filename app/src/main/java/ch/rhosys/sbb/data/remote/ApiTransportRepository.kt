@@ -18,6 +18,11 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import ch.rhosys.sbb.data.local.preferences.UserPreferencesRepository
+import ch.rhosys.sbb.data.local.routing.STOP_SEARCH_RADII_METERS
+import ch.rhosys.sbb.data.local.routing.haversineMeters
+import kotlinx.coroutines.flow.first
+import kotlin.math.roundToLong
 
 // transport.opendata.ch returns offsets without a colon (e.g. "+0100"), which
 // DateTimeFormatter.ISO_OFFSET_DATE_TIME / OffsetDateTime.parse(CharSequence) rejects.
@@ -27,6 +32,7 @@ private val API_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
 
 class ApiTransportRepository @Inject constructor(
     private val api: TransportApi,
+    private val preferences: UserPreferencesRepository,
 ) : TransportRepository {
 
     override suspend fun getConnections(
@@ -37,16 +43,22 @@ class ApiTransportRepository @Inject constructor(
         isArrivalTime: Boolean,
         limit: Int,
     ): List<Connection> {
-        val fromStr = resolveEndpoint(from)
-        val toStr = resolveEndpoint(to)
+        val pace = preferences.walkingPaceKmh.first() * 1000.0 / 3600.0 // metres per second
+        val fromStop = chooseStop(from)
+        val toStop = chooseStop(to)
         return api.getConnections(
-            from = fromStr,
-            to = toStr,
+            from = fromStop.name,
+            to = toStop.name,
             date = date.format(API_DATE_FMT),
             time = time.format(API_TIME_FMT),
             isArrivalTime = if (isArrivalTime) 1 else 0,
             limit = limit,
-        ).connections.map { it.toDomainConnection() }
+        ).connections.map {
+            it.toDomainConnection().copy(
+                walkToFirstStop = Duration.ofSeconds((fromStop.meters / pace).roundToLong()),
+                walkFromLastStop = Duration.ofSeconds((toStop.meters / pace).roundToLong()),
+            )
+        }
     }
 
     override suspend fun getStationboard(station: String): List<Departure> =
@@ -58,15 +70,35 @@ class ApiTransportRepository @Inject constructor(
     override suspend fun getLocationsByCoordinate(lat: Double, lng: Double): LocationsResponseJson =
         api.getLocationsByCoordinate(longitude = lng, latitude = lat)
 
-    private suspend fun resolveEndpoint(endpoint: SearchEndpoint): String = when (endpoint) {
-        is SearchEndpoint.NamedPlace -> endpoint.name
-        is SearchEndpoint.CurrentLocation -> {
-            val response = api.getLocationsByCoordinate(
-                longitude = endpoint.lng,
-                latitude = endpoint.lat,
-            )
-            response.stations.firstOrNull()?.name ?: "${endpoint.lat},${endpoint.lng}"
+    private data class ChosenStop(val name: String, val meters: Double)
+
+    // We choose the stop, never the API: a named place is used as named; a position gets the
+    // nearest stop within 500 m, else 1 km, else 2 km (the same radii as the on-device search),
+    // measured by us from the stops the API lists near that position. The API takes one start
+    // stop per request at ~3 requests a minute, so this path can't search from several.
+    private suspend fun chooseStop(endpoint: SearchEndpoint): ChosenStop {
+        val (lat, lng) = when (endpoint) {
+            is SearchEndpoint.CurrentLocation -> endpoint.lat to endpoint.lng
+            is SearchEndpoint.NamedPlace -> {
+                val lat = endpoint.lat
+                val lng = endpoint.lng
+                if (lat == null || lng == null) return ChosenStop(endpoint.name, 0.0)
+                lat to lng
+            }
         }
+        val nearest = api.getLocationsByCoordinate(longitude = lng, latitude = lat).stations
+            .mapNotNull { s ->
+                if (s.id == null) return@mapNotNull null // a street address, not a stop
+                val name = s.name ?: return@mapNotNull null
+                val sLat = s.coordinate?.x ?: return@mapNotNull null
+                val sLng = s.coordinate.y ?: return@mapNotNull null
+                ChosenStop(name, haversineMeters(lat, lng, sLat, sLng))
+            }
+            .minByOrNull { it.meters }
+        if (nearest == null || nearest.meters > STOP_SEARCH_RADII_METERS.last()) {
+            throw NoStopNearbyException(endpoint.displayName(), nearest?.let { "${it.name}, ${it.meters.toInt()} m away" })
+        }
+        return nearest
     }
 
     private fun JourneyEntryJson.toDomain(): Departure = Departure(
@@ -169,3 +201,9 @@ private fun String.toInstantOrNull(): Instant? =
     runCatching { OffsetDateTime.parse(this).toInstant() }
         .recoverCatching { OffsetDateTime.parse(this, API_OFFSET_TIME_FMT).toInstant() }
         .getOrNull()
+
+// No stop within 2 km of a position: the position (or the API's stop list) is wrong.
+class NoStopNearbyException(place: String, nearest: String?) : Exception(
+    "No stops within 2 km of $place. That shouldn't happen in Switzerland: the position is probably wrong." +
+        (nearest?.let { " Nearest stop the API listed: $it." } ?: " The API listed no stops nearby."),
+)

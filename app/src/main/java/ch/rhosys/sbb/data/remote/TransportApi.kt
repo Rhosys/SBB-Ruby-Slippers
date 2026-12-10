@@ -32,9 +32,11 @@ interface TransportApi {
         @Query("query") query: String,
     ): LocationsResponseJson
 
+    // transport.opendata.ch's x is latitude and y is longitude (the reverse of the usual
+    // x = east). Sent the other way round, a Zürich position comes back as Florence.
     @GET("v1/locations")
     suspend fun getLocationsByCoordinate(
-        @Query("x") longitude: Double,
-        @Query("y") latitude: Double,
+        @Query("x") latitude: Double,
+        @Query("y") longitude: Double,
     ): LocationsResponseJson
 }

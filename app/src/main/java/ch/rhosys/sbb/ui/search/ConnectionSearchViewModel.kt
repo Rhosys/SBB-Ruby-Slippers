@@ -429,7 +429,7 @@ class ConnectionSearchViewModel @Inject constructor(
         val (lat, lng) = locationProvider.getFreshLocationOrNull() ?: return null
         return localRouter.nearestStopName(lat, lng)
             ?: runCatching { repository.getLocationsByCoordinate(lat, lng) }
-                .getOrNull()?.stations?.firstOrNull()?.name
+                .getOrNull()?.stations?.firstOrNull { it.id != null }?.name // skip street addresses
     }
 
     // Debounced while typing; immediate right after a discrete selection (suggestion tap, GPS fill).
